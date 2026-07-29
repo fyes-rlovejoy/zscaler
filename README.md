@@ -76,6 +76,9 @@ See [`docs/deployment.md`](docs/deployment.md) for the full runbook and
   - **gc**: `*.gc.jetzero.aero` wildcard + `utility-win0` RDP (3389), `tc_prod_sg` firewall rule, end-to-end verified
   - **lgb**: per-app (zero-trust) — `lgb-pve0` (`10.1.2.20`/`lgb-pve0.corp.jetzero.aero`, SSH/HTTP/HTTPS); broad subnet intentionally skipped
   - Cleanup: deleted orphaned `*.jetzero.aero` sample objects; removed unused `AWS`/`Sophos` placeholder connector groups + keys
+- [x] **2026-07-29 additions** — `lgb-help-web` (GLPI), `gc-map-web`, `gc-ctb-web`, `gc-teamworkcloud`; DFS/SMB split into `lgb-dfs-zpa-segment-grp` with a staged JZUsers/DFSAccess rule
+- [ ] **SG ingress for map + Teamwork Cloud** — two `authorize-security-group-ingress` calls, see [app-segments.md](docs/app-segments.md#sg-changes-still-needed-for-map--ctb--teamwork-cloud-2026-07-29)
+- [ ] **Split-horizon DNS for `teamworkcloud.jetzero.aero`** — resolves to the public `licproxy` IP from the connectors; needs a Route 53 private hosted zone → `172.30.1.228`
 - [ ] **Admin-vs-user access** (group-based policy) — wire the Entra `groups` SAML claim when ready; restrict `lgb-pve0` if it's admin-only
 - [ ] Verify lgb path (lgb DNS registration of `lgb-pve0`, host firewall to `10.1.2.20`) — not testable from this account
 

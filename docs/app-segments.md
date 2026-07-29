@@ -49,9 +49,13 @@ group was created for these apps.
 | Server group | `lgb-zpa-server-grp` | `72058199628316752` | `dynamicDiscovery=true`, bound to `lgb-pve-zpa-app-con-grp` (`72058199628316729`) |
 | App segment | `lgb-pve0` | `72058199628316753` | `10.1.2.20` **and** `lgb-pve0.corp.jetzero.aero`, TCP 22/80/443 (user) |
 | App segment | `lgb-ad-services` | `72058199628316755` | `corp.jetzero.aero` + `lgb-dc1.corp.jetzero.aero` — AD essential-6: TCP 53/88/135/389/445/464, UDP 53/88/389/464 |
+| App segment | `lgb-help-web` | `72058199628316790` | `help.corp.jetzero.aero` TCP **80/443** — GLPI service desk (all JZ users) |
+| Segment group | `lgb-dfs-zpa-segment-grp` | `72058199628316794` | DFS/SMB split out of the user group 2026-07-29 so it can be gated separately |
 | App segment | `lgb-corp-smb` | `72058199628316756` | **`*.corp.jetzero.aero`** TCP **445** — SMB to any corp file server (DFS targets) |
 | App segment | `lgb-dfs1-smb` | `72058199628316761` | exact `lgb-dfs1.corp.jetzero.aero` TCP **445** — DFS namespace server (un-shadows the wildcard) |
-| Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users (covers all lgb apps above) |
+| Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users (`lgb-ad-services`, `lgb-help-web`) |
+| Access rule | `Allow lgb-dfs-zpa-segment-grp` | `72058199628316795` | ALLOW **open** — deliberately all-auth during the DFS rollout |
+| Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
 
 ### FSx ONTAP SMB (`gc-fsxtank0-smb`) — resolved: it was group membership, not the network
 `net use \\fsxtank0.gc.jetzero.aero\pub0` failed for an engineer with **error 64**
@@ -135,7 +139,26 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 | engineers (`gc-engineers-zpa-segment-grp`) | `NX_TC_Security` (`043c783a-9c23-4aac-8ddb-daf1a16a7d9b`) | ✅ gated 2026-06-30 |
 | gc-admin (`gc-admin-zpa-segment-grp`) | `zpa-gc-admin` (`a1fac989-d432-41b2-a5a1-155e18b3ad1f`) | ✅ gated 2026-06-30 |
 | lgb-admin (`lgb-admin-zpa-segment-grp`) | `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | ✅ gated 2026-06-30 |
-| jz-all-users + lgb users (file/AD/DFS) | — (open / all authenticated) | ✅ open by design |
+| lgb DFS (`lgb-dfs-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` | ⏸ rule built (`...796`) but **inert** — the open rule `...795` still wins. Delete `...795` to enforce, **after** the DFS rollout. |
+| lgb users (`lgb-zpa-segment-grp` — AD + help) | — (open / all authenticated) | AD services open by design; `lgb-help-web` should move to a `Grp-ZPA-Access-JZUsers`-gated group when gating is enforced |
+| jz-all-users (`jz-all-users-zpa-segment-grp`) | should be `Grp-ZPA-Access-JZUsers` | ⏳ still open / all authenticated |
+
+### Entra group inventory (Object IDs, confirmed 2026-07-29)
+
+| Group | Object ID | Purpose |
+|-------|-----------|---------|
+| `Grp-ZPA-Access-JZUsers` | `7d5ac633-053d-4eb9-b95d-c8843a370a42` | Grants JZ users access to ZPA at all; membership ⇒ every "any JZ user" service |
+| `Grp-ZPA-Access-ExternalUsers` | `90378717-d607-4f2c-b0a6-d66c0004ed82` | Lets non-JZ users onto ZPA but grants **no** services — intentionally has **no ZPA rule**; Entra app-assignment only |
+| `Grp-ZPA-LGB-DFSAccess` | `1dc0148f-4ee3-4443-b2c2-1a084c000c4d` | Explicit DFS/SMB grant, mainly for non-JZ users (JZ users get it via JZUsers) |
+| `Grp-ZPA-Access-IT` | `e3fe58f8-6e11-4b38-aad0-5a32571c0838` | Not yet mapped to any ZPA rule |
+| `zpa-gc-admin` | `a1fac989-d432-41b2-a5a1-155e18b3ad1f` | gc admin |
+| `zpa-lgb-admin` | `96e38cc3-e263-4edc-b99f-d26245bd9577` | lgb admin |
+| `NX_TC_Security` | `043c783a-9c23-4aac-8ddb-daf1a16a7d9b` | Engineers |
+
+> ⚠️ The "user" rules are still **open to all authenticated**, i.e. anyone assigned to the
+> ZPA app in Entra — which includes `Grp-ZPA-Access-ExternalUsers`. Until the open rules
+> are removed, external users can reach the lgb AD services, the DFS/SMB apps and the gc
+> AD services. This is a deliberate hold during the DFS rollout, **not** the end state.
 
 Entra side: set the Zscaler ZPA app's **groups claim** to "Groups assigned to the
 application" (avoids the >150-group overage) and **assign** these groups + the
@@ -165,21 +188,73 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | `gc-engineers-zpa-segment-grp` | `...763` | `gc-license-servers` (`...766`) | `tc-glo` / `tc-lic` / `jz-lic`.gc.jetzero.aero | **all** TCP+UDP | `Allow gc-engineers-...` (`...769`) |
 | | | `gc-teamcenter` (`...767`) | `prd` / `sandbox` / `dev1` / `acp`.gc.jetzero.aero | TCP 80, 443, 3000, 4544, 8080 | (same rule) |
 | | | `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` (FSx ONTAP SVM SMB LIF `172.30.1.193`) | TCP 445 | (same rule) |
+| | | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579, 8111, 8443, 10002 | (same rule) |
 | `jz-all-users-zpa-segment-grp` | `...764` | `gc-ad-services` (`...773`) | `gc.jetzero.aero` + `*.gc.jetzero.aero` — gc AD/DC (Kerberos/LDAP/locator) | TCP 53/88/135/389/464, UDP 53/88/389/464 | `Allow jz-all-users-...` (`...771`) |
-| | | *(web / ctb ALBs — pending Tier-4 ports)* | | TBD | |
+| | | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` → `map-web` `172.32.8.67` | TCP 80, 443 | (same rule) |
+| | | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` → internal ALB `ctb-frontend-private` (`172.32.10.27/.56`) | TCP 80, 443 | (same rule) |
+
+**map / ctb are HTTP-only today.** `map-web` listens on **80** only (no 443), and the
+`ctb-frontend-private` ALB has a single **HTTP :80** listener. 443 is published on
+both segments anyway so nothing needs re-publishing when TLS is added — until then
+443 just gets connection-refused.
+
+### `gc-teamworkcloud` — split-horizon DNS is required (not yet done)
+Ports verified listening on `jetzeroteamworkcloud` (`172.30.1.228`): **3579** (MagicDraw/CATIA
+desktop client API, plaintext), **10002** (same API over TLS), **8443** (web UI + auth
+server), **8111** (REST API).
+
+⚠️ **`teamworkcloud.jetzero.aero` resolves to the wrong address from the connectors.**
+It is a CNAME to `twc.jetzero.us`, whose public A record is **`3.30.120.80`** — and that
+IP is the **`licproxy`** host (`172.30.0.122`), a public reverse proxy, *not* the TWC
+server. Verified from `general-vpc`: the connectors get `3.30.120.80`, so by-name traffic
+would hairpin out the NAT gateway to the public proxy instead of going direct over the TGW.
+The segment therefore also lists **`172.30.1.228`**, which works immediately (same
+IP-and-FQDN pattern as `lgb-pve0`).
+
+To make the **name** work — which is required, because the TLS cert only covers the
+`.aero` name — add split-horizon DNS: a Route 53 **private hosted zone**
+`teamworkcloud.jetzero.aero` associated with `general-vpc` (`vpc-09b4dbbf955d7862f`),
+apex **A → `172.30.1.228`**. Scoped to that one name, so it does not shadow anything else
+in `jetzero.aero`. Note the blast radius: every host in `general-vpc` would then resolve
+the name privately too.
 
 **Most-specific-match (by design):** gc-admin **by-name** RDP/SSH to the engineer
-hosts (prd/sandbox/dev1/acp, tc-glo/tc-lic/jz-lic) and utility-win0 is shadowed by
-their exact FQDN segments → admins reach those **by IP** (the CIDR segment); every
-other gc host works by name via the `*.gc:22,3389` wildcard.
+hosts (prd/sandbox/dev1/acp, tc-glo/tc-lic/jz-lic), utility-win0, and now **map** and
+**ctb** is shadowed by their exact FQDN segments → admins reach those **by IP** (the CIDR
+segment); every other gc host works by name via the `*.gc:22,3389` wildcard.
 
 **Two hard dependencies before any of this passes traffic:**
 1. **Target security groups** must allow the connector subnets (`172.32.10.192/28`, `172.32.10.208/28`) on the app ports. The TC-VPC server SGs are **manual (not CloudFormation)** so they're edited directly (drift-free). Done for the engineer servers (2026-06-30): `tc_prod_sg` (PRD/utility-win0) + `tc_test_sg` (ACP/Dev1/Sandbox) = TCP 80/443/3000/4544/8080/3389; `tc_license_sg` (TC-GLO/TC-LIC/jz-lic) = all TCP+UDP. Still pending: gc-admin RDP/SSH to the other ~23 servers, and the general-vpc web servers whose SGs **are** CFN-managed (stacks `kol-server`, `awg-server`, `simplerisk`, `boomi-atom-*` — not in this repo → update there).
-2. **Group gating:** the three rules are **open (all-auth)** today; restricting to the `gc-admin` / `engineers` / `jz-all-users` Entra groups needs each group's **Object ID** added as a `SAML` condition (attr `...728`). No users provisioned yet, so open exposes nothing for now.
+2. **Group gating:** the `jz-all-users` rule is **open (all-auth)** today; restricting it to
+   `Grp-ZPA-Access-JZUsers` needs the Object ID added as a `SAML` condition (attr `...728`).
+
+### SG changes still needed for map / ctb / Teamwork Cloud (2026-07-29)
+Neither SG below is CloudFormation-managed (no `aws:cloudformation:*` tags), so they are
+edited directly, drift-free — same as `tc_prod_sg`. **These two commands have not been run
+yet**; the app segments are published but `map` and Teamwork Cloud will not pass traffic
+until they are.
+
+```bash
+# map-web (172.32.8.67) — MAP-web-server-sg currently allows :80 only from
+# prefix list pl-018d27af24668683e (OpenVPNAS0 172.30.0.87/32)
+aws ec2 authorize-security-group-ingress --region us-gov-west-1 --group-id sg-065bd1a89fe5e0e79 \
+  --ip-permissions 'IpProtocol=tcp,FromPort=80,ToPort=80,IpRanges=[{CidrIp=172.32.10.192/28,Description=ZPA aws-gc connectors HTTP},{CidrIp=172.32.10.208/28,Description=ZPA aws-gc connectors HTTP}]'
+
+# jetzeroteamworkcloud (172.30.1.228) — twc-sg currently allows 3579/8111/8443
+# only from licproxy-public-sg (sg-09569dc1cbb701c4e), and 10002 not at all
+aws ec2 authorize-security-group-ingress --region us-gov-west-1 --group-id sg-02d7a6ab4683e7c96 \
+  --ip-permissions \
+    'IpProtocol=tcp,FromPort=3579,ToPort=3579,IpRanges=[{CidrIp=172.32.10.192/28,Description=ZPA connectors TWC client API},{CidrIp=172.32.10.208/28,Description=ZPA connectors TWC client API}]' \
+    'IpProtocol=tcp,FromPort=8111,ToPort=8111,IpRanges=[{CidrIp=172.32.10.192/28,Description=ZPA connectors TWC REST},{CidrIp=172.32.10.208/28,Description=ZPA connectors TWC REST}]' \
+    'IpProtocol=tcp,FromPort=8443,ToPort=8443,IpRanges=[{CidrIp=172.32.10.192/28,Description=ZPA connectors TWC web/auth},{CidrIp=172.32.10.208/28,Description=ZPA connectors TWC web/auth}]' \
+    'IpProtocol=tcp,FromPort=10002,ToPort=10002,IpRanges=[{CidrIp=172.32.10.192/28,Description=ZPA connectors TWC client API TLS},{CidrIp=172.32.10.208/28,Description=ZPA connectors TWC client API TLS}]'
+```
+
+**ctb needs no SG change** — `ctb-private-alb-sg` (`sg-0b119ba6f2bc3aaf1`) already allows
+TCP 80 from `172.32.0.0/16`, which covers both connector `/28`s.
 
 Pending Tier-4 (ports TBD): Cadenas, capital-essentials, SyndeiaCloudWithRLM,
-jetzeroteamworkcloud, licproxy, linux0; web (80/443?) awg-web, kol-web, map-web,
-simplerisk; the `ctb-*-frontend-private` internal ALBs.
+licproxy, linux0; web (80/443?) awg-web, kol-web, simplerisk.
 
 ## Per-environment publishing strategy
 

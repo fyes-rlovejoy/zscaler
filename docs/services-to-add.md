@@ -1,0 +1,24 @@
+Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for IDs.
+
+[x] help.corp.jetzero.aero 80 443 - GLPI Service desk ticketing - any JZ user
+    -> lgb-help-web (...790), lgb-zpa-segment-grp, lgb-pve connectors. Live.
+
+[x] map.gc.jetzero.aero 80 443 - MAP application - any JZ user
+    -> gc-map-web (...791), jz-all-users-zpa-segment-grp, aws-gc connectors.
+    resolves to map-web 172.32.8.67; port 80 only (no 443 listener).
+    BLOCKED: MAP-web-server-sg (sg-065bd1a89fe5e0e79) must allow the connector /28s on 80.
+
+[x] ctb.gc.jetzero.aero 80 443 - CTB application - any JZ user
+    -> gc-ctb-web (...792), jz-all-users-zpa-segment-grp, aws-gc connectors.
+    resolves to internal ALB ctb-frontend-private; HTTP :80 listener only.
+    No SG change needed (ctb-private-alb-sg already allows 172.32.0.0/16 on 80).
+
+[x] teamworkcloud.jetzero.aero 3579 8111 8443 10002 - Teamwork Cloud - engineering users only
+    -> gc-teamworkcloud (...793), gc-engineers-zpa-segment-grp (gated to NX_TC_Security).
+    Published as teamworkcloud.jetzero.aero AND 172.30.1.228 (IP works now, name needs DNS).
+    All four ports confirmed listening on the host.
+    BLOCKED: twc-sg (sg-02d7a6ab4683e7c96) must allow the connector /28s on 3579/8111/8443/10002.
+    BLOCKED: teamworkcloud.jetzero.aero resolves to 3.30.120.80 = licproxy (public reverse
+    proxy), not the TWC server. Needs a Route 53 private hosted zone in general-vpc
+    -> A 172.30.1.228, otherwise by-name traffic hairpins out the NAT gateway.
+    (Cert only covers the .aero name, so the name has to work — the IP is a stopgap.)
