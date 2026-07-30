@@ -55,7 +55,7 @@ SRVGRP_ID="$(ensure 'serverGroup' "$SRV" "$SRV" 'lgb-zpa-server-grp' \
   '{"name":"lgb-zpa-server-grp","description":"lgb-pve connectors (dynamic discovery)","enabled":true,"dynamicDiscovery":true,"appConnectorGroups":[{"id":"'"$LGB_PVE_CONNECTOR_GROUP_ID"'"}]}')"
 
 PVE0_ID="$(ensure 'application' "$APP" "$APP" 'lgb-pve0' \
-  '{"name":"lgb-pve0","description":"SSH/HTTP/HTTPS to lgb-pve0 (10.1.2.20)","enabled":true,"domainNames":["10.1.2.20","lgb-pve0.corp.jetzero.aero"],"tcpPortRange":[{"from":"22","to":"22"},{"from":"80","to":"80"},{"from":"443","to":"443"}],"healthCheckType":"DEFAULT","healthReporting":"ON_ACCESS","bypassType":"NEVER","icmpAccessType":"NONE","segmentGroupId":"'"$SEGGRP_ID"'","serverGroups":[{"id":"'"$SRVGRP_ID"'"}]}')"
+  '{"name":"lgb-pve0","description":"Proxmox VE node lgb-pve0 (10.1.2.20): SSH/HTTP/HTTPS + 8006 web UI","enabled":true,"domainNames":["10.1.2.20","lgb-pve0.corp.jetzero.aero"],"tcpPortRange":[{"from":"22","to":"22"},{"from":"80","to":"80"},{"from":"443","to":"443"},{"from":"8006","to":"8006"}],"healthCheckType":"DEFAULT","healthReporting":"ON_ACCESS","bypassType":"NEVER","icmpAccessType":"NONE","segmentGroupId":"'"$SEGGRP_ID"'","serverGroups":[{"id":"'"$SRVGRP_ID"'"}]}')"
 
 # AD/DC services for users (auth, DNS, DFS referrals) - essential-6 port set on
 # the bare domain + the DC. corp.jetzero.aero is needed for the domain-based DFS

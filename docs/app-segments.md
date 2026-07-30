@@ -101,13 +101,29 @@ Structure is now in place so enforcing admin-only later is a **one-line change t
 | Segment group | ID | Apps | Access rule (today) | Later |
 |---------------|----|------|---------------------|-------|
 | `lgb-zpa-segment-grp` (user) | `72058199628316751` | `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb` | `Allow lgb-zpa-segment-grp` (`...754`) — all auth | keep (users) |
-| `lgb-admin-zpa-segment-grp` (admin) | `72058199628316758` | `LGB-DFS1-RDP` (3389), `lgb-pve0` (22/80/443), `lgb-dc1-rdp` (3389, `lgb-dc1.corp.jetzero.aero`/`10.1.130.10`), `lgb-winutil0-rdp` (`...774`, 3389, `lgb-winutil0.corp.jetzero.aero` — FQDN only) | `Allow lgb-admin-zpa-segment-grp` (`72058199628316759`) — gated to `zpa-lgb-admin` | ✅ gated |
+| `lgb-admin-zpa-segment-grp` (admin) | `72058199628316758` | `LGB-DFS1-RDP` (3389), `lgb-pve0` (22/80/443/**8006**), `lgb-pve-nodes-web` (`...797`, **8006**, `lgb-pve1`/`lgb-pve2`), `lgb-dc1-rdp` (3389, `lgb-dc1.corp.jetzero.aero`/`10.1.130.10`), `lgb-winutil0-rdp` (`...774`, 3389, `lgb-winutil0.corp.jetzero.aero` — FQDN only) | `Allow lgb-admin-zpa-segment-grp` (`72058199628316759`) — gated to `zpa-lgb-admin` | ✅ gated |
 
 To enforce admin-only later, add an identity operand to rule `72058199628316759`:
 `{"objectType":"SAML","lhs":"72058199628316728","rhs":"<admin Entra group Object ID>"}`.
 
 Notes:
 - `lgb-pve0` (Proxmox mgmt) is now in the **admin** group alongside `LGB-DFS1-RDP`.
+- **Proxmox web UI, 8006 (2026-07-30):** added TCP **8006** to `lgb-pve0` and created
+  `lgb-pve-nodes-web` (`...797`) for `lgb-pve1` / `lgb-pve2` on 8006. Split across two
+  segments on purpose — `lgb-pve0` already had an exact-FQDN segment, so its 8006 **must**
+  live there (most-specific-match shadowing); `lgb-pve1`/`lgb-pve2` have no other segment,
+  so one shared segment covers both. `lgb-pve1`/`lgb-pve2` are **FQDN-only** — no IPs known
+  from this account, and like `lgb-pve0` the names only work once registered in the lgb AD
+  DNS. Deliberately scoped to 8006 only: `lgb-pve1`/`lgb-pve2` get **no** SSH/80/443, unlike
+  `lgb-pve0`. Consolidate into one segment if cluster-wide SSH is wanted.
+- **ZPA has no partial-label wildcard.** `lgb-pve*.corp.jetzero.aero` is not expressible —
+  wildcards only work at a label boundary (`*.corp.jetzero.aero`), and that wildcard is
+  already taken by `lgb-corp-smb` on 445. Each Proxmox node must be listed by FQDN.
+- **To type short names** (`https://lgb-pve1:8006` instead of the FQDN), set the DNS search
+  domain `corp.jetzero.aero` in the **Zscaler Client Connector App Profile** (ZCC/Mobile
+  portal). That is a ZCC setting, **not** a ZPA API/app-segment setting — it cannot be done
+  from this repo. The client appends the suffix before resolving, so the existing FQDN
+  segments match unchanged.
 - **`LGB-DFS1-RDP` fix (2026-06-30):** it was bound to the **static** `lgb-dcs-grp`, whose only server is `lgb-dc1` (`10.1.130.10`) — so RDP to `lgb-dfs1` was actually landing on the **DC**. Rebound to the dynamic `lgb-zpa-server-grp` and added the correct IP **`10.1.130.108`** (`lgb-dfs1`'s real address) to its domains. `lgb-dcs-grp` (`72058199628316733`) + server object `lgb-dc1` (`...734`, `10.1.130.10`) are now **unused** — candidate cleanup (kept in case the lgb team wants a DC static group).
 - Moving `LGB-DFS1-RDP` out left the default **`Internal Application Group`** (`72058199628316676`) **empty**. Its rule `Allow Internal Application Group` (`72058199628316678`) still grants `aws-lz-zpa-segment-grp` (`703`), so don't delete the group/rule without first trimming that operand. Candidate for a later tidy-up.
 
@@ -211,12 +227,71 @@ would hairpin out the NAT gateway to the public proxy instead of going direct ov
 The segment therefore also lists **`172.30.1.228`**, which works immediately (same
 IP-and-FQDN pattern as `lgb-pve0`).
 
-To make the **name** work — which is required, because the TLS cert only covers the
-`.aero` name — add split-horizon DNS: a Route 53 **private hosted zone**
-`teamworkcloud.jetzero.aero` associated with `general-vpc` (`vpc-09b4dbbf955d7862f`),
-apex **A → `172.30.1.228`**. Scoped to that one name, so it does not shadow anything else
-in `jetzero.aero`. Note the blast radius: every host in `general-vpc` would then resolve
-the name privately too.
+## ⏸ TODO — come back to Teamwork Cloud
+
+**Nothing further has been done here. The segment is published but TWC is not usable over
+ZPA yet** (SG ingress missing, and the name still resolves to the public proxy). Parked
+2026-07-30 at the user's request. Everything below was established 2026-07-29/30 — start
+from here, don't re-derive it.
+
+### What's true today
+
+| Fact | Detail |
+|---|---|
+| Host | `jetzeroteamworkcloud` `i-098096245211f9099`, `172.30.1.228`, TC VPC, RHEL. SGs `twc-sg` + `tc_prod_sg` |
+| Ports verified listening | **3579** MagicDraw/CATIA desktop client API (plaintext), **10002** same API over TLS, **8443** web UI + auth server, **8111** REST API |
+| Internal name | **none.** `teamworkcloud` / `twc` / `tc` / `jetzeroteamworkcloud`.gc.jetzero.aero all **NXDOMAIN**. TWC was never registered in the gc AD zone |
+| Public name | `teamworkcloud.jetzero.aero` → CNAME `twc.jetzero.us` → **`3.30.120.80`**, which is the **`licproxy`** host (`172.30.0.122`) — a public reverse proxy, *not* TWC |
+| Cert | Let's Encrypt, `CN = teamworkcloud.jetzero.aero`, **that one SAN only**. Renewed by `certbot-renew.timer` on the TWC host, `/etc/letsencrypt/live/twc` |
+| Cert validation | **`authenticator = dns-cloudflare`** (DNS-01 via the Cloudflare API), `/etc/letsencrypt/renewal/twc.conf`. `jetzero.aero` is on Cloudflare (`ed`/`mary.ns.cloudflare.com`) |
+| Host self-reference | `/etc/hosts` on the box pins `172.30.1.228 teamworkcloud.jetzero.aero` |
+
+### gc DNS — it exists and already works from the connectors
+Authoritative internal zone `gc.jetzero.aero` = **AWS Managed AD** (`172.30.11.31`,
+`172.30.1.251`). Both VPCs' DHCP option sets set `domain-name gc.jetzero.aero`; TC VPC
+(`dopt-07ee271df1da1b8ec`) points **straight at the AD DNS**, while general-vpc — where the
+connectors live — uses AmazonProvidedDNS plus resolver rule `jetzero-gc-forward`
+(`gc.jetzero.aero.` → those two IPs). So any `*.gc.jetzero.aero` name already resolves
+correctly from the connectors. TWC simply has no such name.
+
+### Two findings that make this easier than it looks
+1. **Renewal is not tied to the public path.** DNS-01 through Cloudflare means nothing about
+   renewal depends on `twc.jetzero.us`, on `licproxy`, or on the name resolving publicly to
+   any particular address. Overriding the name privately **cannot** break the cert.
+2. **`gc.jetzero.aero` has no public NS delegation**, so Cloudflare is authoritative for
+   `_acme-challenge.teamworkcloud.gc.jetzero.aero`. certbot's existing plugin can therefore
+   issue for a gc name whose A record only ever exists in internal AD DNS.
+
+### Recommended fix (two steps)
+1. Add `teamworkcloud.gc.jetzero.aero` **A → `172.30.1.228`** to the AD zone (`utility-win0`
+   is domain-joined and SSM-online, so it can be done from there), and republish
+   `gc-teamworkcloud` on that name.
+2. Reissue with both names — same authenticator, no new plumbing:
+   `certbot certonly --dns-cloudflare -d teamworkcloud.jetzero.aero -d teamworkcloud.gc.jetzero.aero`
+
+**Stopgap if the cert shouldn't be touched yet:** a Route 53 **private hosted zone**
+`teamworkcloud.jetzero.aero` associated with general-vpc (`vpc-09b4dbbf955d7862f`), apex
+**A → `172.30.1.228`**. Keeps the current cert valid; one object; only affects general-vpc
+(TC VPC bypasses Route 53 entirely and the host has `/etc/hosts` anyway).
+
+### Open decision — the vendor
+TWC is reached **from the internet** today via `licproxy`, with `licproxy-public-sg`
+(`sg-09569dc1cbb701c4e`) allowlisting prefix list `pl-032a51635fd7bca9e` on 3579
+(**plaintext**), 8111 and 8443:
+
+| CIDR | Description |
+|---|---|
+| `56.136.168.216/32` | Workspaces |
+| `3.32.15.252/32` | JZ AWS VPN IP |
+| `62.11.123.140/32` | Arcfield/STC Vendor |
+
+Once ZPA is the path these can be dropped — **but Arcfield/STC is an outside vendor.** Under
+the access model they'd be `Grp-ZPA-Access-ExternalUsers`, while `gc-teamworkcloud` sits in
+the engineers group gated to `NX_TC_Security`, which they are presumably not in. Retiring
+the public path needs a decision on how the vendor gets TWC. **Unanswered.**
+
+Also still outstanding: the `twc-sg` ingress for the connector `/28`s (see the SG section
+below) — without it TWC won't pass traffic even once DNS is fixed.
 
 **Most-specific-match (by design):** gc-admin **by-name** RDP/SSH to the engineer
 hosts (prd/sandbox/dev1/acp, tc-glo/tc-lic/jz-lic), utility-win0, and now **map** and
