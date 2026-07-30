@@ -101,7 +101,7 @@ Structure is now in place so enforcing admin-only later is a **one-line change t
 | Segment group | ID | Apps | Access rule (today) | Later |
 |---------------|----|------|---------------------|-------|
 | `lgb-zpa-segment-grp` (user) | `72058199628316751` | `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb` | `Allow lgb-zpa-segment-grp` (`...754`) — all auth | keep (users) |
-| `lgb-admin-zpa-segment-grp` (admin) | `72058199628316758` | `LGB-DFS1-RDP` (3389), `lgb-pve0` (22/80/443/**8006**), `lgb-pve-nodes-web` (`...797`, **8006**, `lgb-pve1`/`lgb-pve2`), `lgb-dc1-rdp` (3389, `lgb-dc1.corp.jetzero.aero`/`10.1.130.10`), `lgb-winutil0-rdp` (`...774`, 3389, `lgb-winutil0.corp.jetzero.aero` — FQDN only), `lgb-pv-deb0-ssh` (`...798`, 22, `10.1.130.100` — **IP only**) | `Allow lgb-admin-zpa-segment-grp` (`72058199628316759`) — gated to `zpa-lgb-admin` | ✅ gated |
+| `lgb-admin-zpa-segment-grp` (admin) | `72058199628316758` | `LGB-DFS1-RDP` (3389), `lgb-pve0` (22/80/443/**8006**), `lgb-pve-nodes-web` (`...797`, **8006**, `lgb-pve1`/`lgb-pve2`), `lgb-dc1-rdp` (3389, `lgb-dc1.corp.jetzero.aero`/`10.1.130.10`), `lgb-winutil0-rdp` (`...774`, 3389, `lgb-winutil0.corp.jetzero.aero` — FQDN only), `lgb-pv-deb0-ssh` (`...798`, 22, `10.1.130.100` + `pv-deb0.corp.jetzero.aero`) | `Allow lgb-admin-zpa-segment-grp` (`72058199628316759`) — gated to `zpa-lgb-admin` | ✅ gated |
 
 To enforce admin-only later, add an identity operand to rule `72058199628316759`:
 `{"objectType":"SAML","lhs":"72058199628316728","rhs":"<admin Entra group Object ID>"}`.
@@ -116,12 +116,13 @@ Notes:
   from this account, and like `lgb-pve0` the names only work once registered in the lgb AD
   DNS. Deliberately scoped to 8006 only: `lgb-pve1`/`lgb-pve2` get **no** SSH/80/443, unlike
   `lgb-pve0`. Consolidate into one segment if cluster-wide SSH is wanted.
-- **`lgb-pv-deb0-ssh` (`...798`, 2026-07-30):** TCP 22 to **`10.1.130.100`**, admin-only.
-  Published **by IP only** — its FQDN wasn't given, and guessing `pv-deb0.corp.jetzero.aero`
-  would create an exact-FQDN segment that **shadows the `*.corp.jetzero.aero:445` wildcard**
-  (`lgb-corp-smb`) for that host, silently killing SMB to it if it's ever a DFS target. Add
-  the name only once it's confirmed, and if the host needs 445 too, put 445 on this segment
-  at the same time.
+- **`lgb-pv-deb0-ssh` (`...798`, 2026-07-30):** TCP 22 to **`10.1.130.100`** and
+  **`pv-deb0.corp.jetzero.aero`** (name confirmed by the lgb admin), admin-only. IP works
+  immediately; the name works once it's registered in the lgb AD DNS.
+  ⚠️ **This host now has an exact-FQDN segment, so `*.corp.jetzero.aero:445`
+  (`lgb-corp-smb`) no longer applies to it** — the wildcard does not backfill ports for an
+  FQDN that has an exact segment. If `pv-deb0` is ever an SMB/DFS file target, add **445**
+  to this segment; it will not fall through to the wildcard.
 - **ZPA has no partial-label wildcard.** `lgb-pve*.corp.jetzero.aero` is not expressible —
   wildcards only work at a label boundary (`*.corp.jetzero.aero`), and that wildcard is
   already taken by `lgb-corp-smb` on 445. Each Proxmox node must be listed by FQDN.
