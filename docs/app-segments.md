@@ -56,6 +56,9 @@ group was created for these apps.
 | Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users (`lgb-ad-services`, `lgb-help-web`) |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp` | `72058199628316795` | ALLOW **open** — deliberately all-auth during the DFS rollout |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
+| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01) |
+| App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `10.1.130.60` TCP **80/443** |
+| Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` only — **enforced, not staged** |
 
 ### FSx ONTAP SMB (`gc-fsxtank0-smb`) — resolved: it was group membership, not the network
 `net use \\fsxtank0.gc.jetzero.aero\pub0` failed for an engineer with **error 64**
@@ -123,6 +126,21 @@ Notes:
   (`lgb-corp-smb`) no longer applies to it** — the wildcard does not backfill ports for an
   FQDN that has an exact segment. If `pv-deb0` is ever an SMB/DFS file target, add **445**
   to this segment; it will not fall through to the wildcard.
+- **`lgb-homies-web` (`...800`, 2026-08-01):** TCP **80/443** to **`10.1.130.60`** and
+  **`homies.jetzero.aero`**, on the lgb connectors (`lgb-zpa-server-grp` → dynamic →
+  `lgb-pve-zpa-app-con-grp`). Put in a **new** `lgb-jzusers-zpa-segment-grp` (`...799`)
+  rather than `lgb-zpa-segment-grp`, because that group's rule (`...754`) is still open to
+  all authenticated users — which includes `Grp-ZPA-Access-ExternalUsers`. The new group's
+  rule (`...801`) is gated to `Grp-ZPA-Access-JZUsers` from day one, so "JZ users only"
+  is actually enforced. This group is also the natural destination for `lgb-help-web` when
+  the open lgb user rule is retired.
+  **Caveat — name is `homies.jetzero.aero`, not `.corp.jetzero.aero`:** — the lgb hosts published
+  so far are all `corp.` names. `homies.jetzero.aero` is **NXDOMAIN in public DNS**
+  (checked 2026-08-01), so it must exist in the lgb internal DNS for by-name access to
+  work; the **IP works immediately** either way. If the real internal name is
+  `homies.corp.jetzero.aero`, add it — but note that giving this host an exact `corp.`
+  FQDN segment would **shadow `*.corp.jetzero.aero:445`** for it (same gotcha as
+  `pv-deb0`), so add 445 here too if it's ever an SMB target.
 - **ZPA has no partial-label wildcard.** `lgb-pve*.corp.jetzero.aero` is not expressible —
   wildcards only work at a label boundary (`*.corp.jetzero.aero`), and that wildcard is
   already taken by `lgb-corp-smb` on 445. Each Proxmox node must be listed by FQDN.
@@ -163,7 +181,8 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 | gc-admin (`gc-admin-zpa-segment-grp`) | `zpa-gc-admin` (`a1fac989-d432-41b2-a5a1-155e18b3ad1f`) | ✅ gated 2026-06-30 |
 | lgb-admin (`lgb-admin-zpa-segment-grp`) | `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | ✅ gated 2026-06-30 |
 | lgb DFS (`lgb-dfs-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` | ⏸ rule built (`...796`) but **inert** — the open rule `...795` still wins. Delete `...795` to enforce, **after** the DFS rollout. |
-| lgb users (`lgb-zpa-segment-grp` — AD + help) | — (open / all authenticated) | AD services open by design; `lgb-help-web` should move to a `Grp-ZPA-Access-JZUsers`-gated group when gating is enforced |
+| lgb JZ users (`lgb-jzusers-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` (`7d5ac633-053d-4eb9-b95d-c8843a370a42`) | gated + enforced 2026-08-01 (rule `...801`) — no open rule was ever created for this group |
+| lgb users (`lgb-zpa-segment-grp` — AD + help) | — (open / all authenticated) | AD services open by design; `lgb-help-web` should move to `lgb-jzusers-zpa-segment-grp` when gating is enforced |
 | jz-all-users (`jz-all-users-zpa-segment-grp`) | should be `Grp-ZPA-Access-JZUsers` | ⏳ still open / all authenticated |
 
 ### Entra group inventory (Object IDs, confirmed 2026-07-29)

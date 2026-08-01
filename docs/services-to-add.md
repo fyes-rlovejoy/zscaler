@@ -1,4 +1,11 @@
 Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for IDs.
+2026-08-01: homies added (below).
+
+[x] homies.jetzero.aero / 10.1.130.60 80 443 - any JZ user (Grp-ZPA-Access-JZUsers)
+    -> lgb-homies-web (...800) in the new lgb-jzusers-zpa-segment-grp (...799),
+    lgb-pve connectors. Rule ...801 gated to Grp-ZPA-Access-JZUsers. Live.
+    Reachable by IP now; by name only once homies.jetzero.aero exists in lgb DNS
+    (it is NXDOMAIN publicly). Confirm the host allows the connectors on 80/443.
 
 [x] help.corp.jetzero.aero 80 443 - GLPI Service desk ticketing - any JZ user
     -> lgb-help-web (...790), lgb-zpa-segment-grp, lgb-pve connectors. Live.
