@@ -57,7 +57,7 @@ group was created for these apps.
 | Access rule | `Allow lgb-dfs-zpa-segment-grp` | `72058199628316795` | ALLOW **open** — deliberately all-auth during the DFS rollout |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
 | Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01) |
-| App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `10.1.130.60` TCP **80/443** |
+| App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `*.homies.jetzero.aero` + `10.1.130.60` TCP **80/443** — resolved by the lgb DNS servers (not a `corp.` name) |
 | Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` only — **enforced, not staged** |
 
 ### FSx ONTAP SMB (`gc-fsxtank0-smb`) — resolved: it was group membership, not the network
@@ -126,21 +126,24 @@ Notes:
   (`lgb-corp-smb`) no longer applies to it** — the wildcard does not backfill ports for an
   FQDN that has an exact segment. If `pv-deb0` is ever an SMB/DFS file target, add **445**
   to this segment; it will not fall through to the wildcard.
-- **`lgb-homies-web` (`...800`, 2026-08-01):** TCP **80/443** to **`10.1.130.60`** and
-  **`homies.jetzero.aero`**, on the lgb connectors (`lgb-zpa-server-grp` → dynamic →
+- **`lgb-homies-web` (`...800`, 2026-08-01):** TCP **80/443** to **`10.1.130.60`**,
+  **`homies.jetzero.aero`** and **`*.homies.jetzero.aero`**, on the lgb connectors (`lgb-zpa-server-grp` → dynamic →
   `lgb-pve-zpa-app-con-grp`). Put in a **new** `lgb-jzusers-zpa-segment-grp` (`...799`)
   rather than `lgb-zpa-segment-grp`, because that group's rule (`...754`) is still open to
   all authenticated users — which includes `Grp-ZPA-Access-ExternalUsers`. The new group's
   rule (`...801`) is gated to `Grp-ZPA-Access-JZUsers` from day one, so "JZ users only"
   is actually enforced. This group is also the natural destination for `lgb-help-web` when
   the open lgb user rule is retired.
-  **Caveat — name is `homies.jetzero.aero`, not `.corp.jetzero.aero`:** — the lgb hosts published
-  so far are all `corp.` names. `homies.jetzero.aero` is **NXDOMAIN in public DNS**
-  (checked 2026-08-01), so it must exist in the lgb internal DNS for by-name access to
-  work; the **IP works immediately** either way. If the real internal name is
-  `homies.corp.jetzero.aero`, add it — but note that giving this host an exact `corp.`
-  FQDN segment would **shadow `*.corp.jetzero.aero:445`** for it (same gotcha as
-  `pv-deb0`), so add 445 here too if it's ever an SMB target.
+  **The name is deliberately `homies.jetzero.aero`, not a `corp.` name** — unlike every
+  other lgb host published here. It is NXDOMAIN in *public* DNS, but the **lgb DNS servers
+  hold records for it** (confirmed by the lgb admin, 2026-08-01) and the connectors resolve
+  against those, so by-name access works without waiting on anything. The IP is published
+  alongside as the usual fallback.
+  **Wildcard:** `*.homies.jetzero.aero` is on the **same segment** — same host
+  (`10.1.130.60`), same 80/443. Keeping the apex and the wildcard together means there is
+  no most-specific-match shadowing between them. If a port is added later it must be added
+  **here**; and any exact `<name>.homies.jetzero.aero` segment created elsewhere would take
+  precedence for that name and would have to carry its own full port list.
 - **ZPA has no partial-label wildcard.** `lgb-pve*.corp.jetzero.aero` is not expressible —
   wildcards only work at a label boundary (`*.corp.jetzero.aero`), and that wildcard is
   already taken by `lgb-corp-smb` on 445. Each Proxmox node must be listed by FQDN.
