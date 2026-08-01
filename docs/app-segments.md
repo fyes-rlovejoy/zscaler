@@ -58,7 +58,7 @@ group was created for these apps.
 | Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
 | Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01). Holds `lgb-homies-web` + `lgb-help-web` |
 | App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `*.homies.jetzero.aero` + `10.1.130.60` TCP **80/443** — resolved by the lgb DNS servers (not a `corp.` name) |
-| Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` only — **enforced, not staged** |
+| Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `zpa-lgb-admin` — **enforced, not staged** |
 
 ### FSx ONTAP SMB (`gc-fsxtank0-smb`) — resolved: it was group membership, not the network
 `net use \\fsxtank0.gc.jetzero.aero\pub0` failed for an engineer with **error 64**
@@ -196,7 +196,7 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 | gc-admin (`gc-admin-zpa-segment-grp`) | `zpa-gc-admin` (`a1fac989-d432-41b2-a5a1-155e18b3ad1f`) | ✅ gated 2026-06-30 |
 | lgb-admin (`lgb-admin-zpa-segment-grp`) | `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | ✅ gated 2026-06-30 |
 | lgb DFS (`lgb-dfs-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` | ⏸ rule built (`...796`) but **inert** — the open rule `...795` still wins. Delete `...795` to enforce, **after** the DFS rollout. |
-| lgb JZ users (`lgb-jzusers-zpa-segment-grp` — homies + help) | `Grp-ZPA-Access-JZUsers` (`7d5ac633-053d-4eb9-b95d-c8843a370a42`) | gated + enforced 2026-08-01 (rule `...801`) — no open rule was ever created for this group |
+| lgb JZ users (`lgb-jzusers-zpa-segment-grp` — homies + help) | `Grp-ZPA-Access-JZUsers` (`7d5ac633-053d-4eb9-b95d-c8843a370a42`) **OR** `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | gated + enforced 2026-08-01 (rule `...801`) — no open rule was ever created for this group |
 | lgb users (`lgb-zpa-segment-grp` — AD only) | — (open / all authenticated) | open by design: AD auth/DNS/DFS referral. `lgb-help-web` moved out to the gated group 2026-08-01 |
 | jz-all-users (`jz-all-users-zpa-segment-grp`) | should be `Grp-ZPA-Access-JZUsers` | ⏳ still open / all authenticated |
 
@@ -216,6 +216,23 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 > ZPA app in Entra — which includes `Grp-ZPA-Access-ExternalUsers`. Until the open rules
 > are removed, external users can reach the lgb AD services, the DFS/SMB apps and the gc
 > AD services. This is a deliberate hold during the DFS rollout, **not** the end state.
+
+### Admins do not inherit user access — you have to say so on every rule
+
+ZPA has **no group nesting and no policy inheritance**, and an app segment belongs to
+**exactly one** segment group, so "admins also get the user apps" cannot be done by putting
+a segment in two groups. It is expressed as an extra SAML operand OR'd into the identity
+condition of the *user* rule. Done on rule `...801` (2026-08-01): admins
+(`zpa-lgb-admin`) reach `lgb-homies-web` / `lgb-help-web` without JZUsers membership.
+
+**Convention going forward:** every user-facing rule that gets gated needs the matching
+admin group OR'd in, or admins silently lose access to ordinary user apps. Still to do
+whenever their gating is enforced: `...796` (lgb DFS) and `...771` (jz-all-users).
+
+**Do not try to do this by nesting the groups in Entra.** The SAML groups claim emits
+**direct** memberships only — nested group membership is not transitive in the assertion —
+so an admin would never carry `Grp-ZPA-Access-JZUsers` and the rule would not match. It
+looks correct in Entra and fails in ZPA.
 
 Entra side: set the Zscaler ZPA app's **groups claim** to "Groups assigned to the
 application" (avoids the >150-group overage) and **assign** these groups + the
