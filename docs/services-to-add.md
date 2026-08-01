@@ -10,7 +10,10 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     Confirm the host allows the connectors on 80/443.
 
 [x] help.corp.jetzero.aero 80 443 - GLPI Service desk ticketing - any JZ user
-    -> lgb-help-web (...790), lgb-zpa-segment-grp, lgb-pve connectors. Live.
+    -> lgb-help-web (...790), lgb-pve connectors. Live.
+    2026-08-01: moved from lgb-zpa-segment-grp into lgb-jzusers-zpa-segment-grp
+    (...799), so it is now gated to Grp-ZPA-Access-JZUsers instead of open to all
+    authenticated users. Non-members lose access - see app-segments.md.
 
 [x] map.gc.jetzero.aero 80 443 - MAP application - any JZ user
     -> gc-map-web (...791), jz-all-users-zpa-segment-grp, aws-gc connectors.

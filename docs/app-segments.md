@@ -49,14 +49,14 @@ group was created for these apps.
 | Server group | `lgb-zpa-server-grp` | `72058199628316752` | `dynamicDiscovery=true`, bound to `lgb-pve-zpa-app-con-grp` (`72058199628316729`) |
 | App segment | `lgb-pve0` | `72058199628316753` | `10.1.2.20` **and** `lgb-pve0.corp.jetzero.aero`, TCP 22/80/443 (user) |
 | App segment | `lgb-ad-services` | `72058199628316755` | `corp.jetzero.aero` + `lgb-dc1.corp.jetzero.aero` — AD essential-6: TCP 53/88/135/389/445/464, UDP 53/88/389/464 |
-| App segment | `lgb-help-web` | `72058199628316790` | `help.corp.jetzero.aero` TCP **80/443** — GLPI service desk (all JZ users) |
+| App segment | `lgb-help-web` | `72058199628316790` | `help.corp.jetzero.aero` TCP **80/443** — GLPI service desk. **Moved to `lgb-jzusers-zpa-segment-grp` 2026-08-01**, so it is now gated to `Grp-ZPA-Access-JZUsers` |
 | Segment group | `lgb-dfs-zpa-segment-grp` | `72058199628316794` | DFS/SMB split out of the user group 2026-07-29 so it can be gated separately |
 | App segment | `lgb-corp-smb` | `72058199628316756` | **`*.corp.jetzero.aero`** TCP **445** — SMB to any corp file server (DFS targets) |
 | App segment | `lgb-dfs1-smb` | `72058199628316761` | exact `lgb-dfs1.corp.jetzero.aero` TCP **445** — DFS namespace server (un-shadows the wildcard) |
-| Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users (`lgb-ad-services`, `lgb-help-web`) |
+| Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users — now covers **`lgb-ad-services` only** (see the group move below) |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp` | `72058199628316795` | ALLOW **open** — deliberately all-auth during the DFS rollout |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
-| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01) |
+| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01). Holds `lgb-homies-web` + `lgb-help-web` |
 | App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `*.homies.jetzero.aero` + `10.1.130.60` TCP **80/443** — resolved by the lgb DNS servers (not a `corp.` name) |
 | Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` only — **enforced, not staged** |
 
@@ -144,6 +144,18 @@ Notes:
   no most-specific-match shadowing between them. If a port is added later it must be added
   **here**; and any exact `<name>.homies.jetzero.aero` segment created elsewhere would take
   precedence for that name and would have to carry its own full port list.
+- **`lgb-help-web` moved into `lgb-jzusers-zpa-segment-grp` (2026-08-01).** GLPI was the one
+  app in `lgb-zpa-segment-grp` that is a *service for users* rather than AD plumbing, and
+  that group's rule (`...754`) is open to all authenticated — including
+  `Grp-ZPA-Access-ExternalUsers`. It is now under the gated rule `...801`, so GLPI requires
+  `Grp-ZPA-Access-JZUsers` membership. `lgb-zpa-segment-grp` is left holding
+  **`lgb-ad-services` only**, which is open by design (AD auth/DNS/DFS referral must work
+  for anyone ZPA lets on at all).
+  **This is a live access change, not a staging one.** Anyone who reaches GLPI today but is
+  not in `Grp-ZPA-Access-JZUsers` loses it, and will fail with
+  `BRK_MT_SETUP_FAIL_NO_POLICY_FOUND`. All three gating conditions apply — group
+  membership, the group **assigned to the Zscaler ZPA app** in Entra, and a ZCC
+  **Logout → Login** so the fresh SAML assertion carries the claim.
 - **ZPA has no partial-label wildcard.** `lgb-pve*.corp.jetzero.aero` is not expressible —
   wildcards only work at a label boundary (`*.corp.jetzero.aero`), and that wildcard is
   already taken by `lgb-corp-smb` on 445. Each Proxmox node must be listed by FQDN.
@@ -184,8 +196,8 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 | gc-admin (`gc-admin-zpa-segment-grp`) | `zpa-gc-admin` (`a1fac989-d432-41b2-a5a1-155e18b3ad1f`) | ✅ gated 2026-06-30 |
 | lgb-admin (`lgb-admin-zpa-segment-grp`) | `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | ✅ gated 2026-06-30 |
 | lgb DFS (`lgb-dfs-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` | ⏸ rule built (`...796`) but **inert** — the open rule `...795` still wins. Delete `...795` to enforce, **after** the DFS rollout. |
-| lgb JZ users (`lgb-jzusers-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` (`7d5ac633-053d-4eb9-b95d-c8843a370a42`) | gated + enforced 2026-08-01 (rule `...801`) — no open rule was ever created for this group |
-| lgb users (`lgb-zpa-segment-grp` — AD + help) | — (open / all authenticated) | AD services open by design; `lgb-help-web` should move to `lgb-jzusers-zpa-segment-grp` when gating is enforced |
+| lgb JZ users (`lgb-jzusers-zpa-segment-grp` — homies + help) | `Grp-ZPA-Access-JZUsers` (`7d5ac633-053d-4eb9-b95d-c8843a370a42`) | gated + enforced 2026-08-01 (rule `...801`) — no open rule was ever created for this group |
+| lgb users (`lgb-zpa-segment-grp` — AD only) | — (open / all authenticated) | open by design: AD auth/DNS/DFS referral. `lgb-help-web` moved out to the gated group 2026-08-01 |
 | jz-all-users (`jz-all-users-zpa-segment-grp`) | should be `Grp-ZPA-Access-JZUsers` | ⏳ still open / all authenticated |
 
 ### Entra group inventory (Object IDs, confirmed 2026-07-29)
