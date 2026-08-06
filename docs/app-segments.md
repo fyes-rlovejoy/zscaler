@@ -266,6 +266,35 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | `jz-all-users-zpa-segment-grp` | `...764` | `gc-ad-services` (`...773`) | `gc.jetzero.aero` + `*.gc.jetzero.aero` — gc AD/DC (Kerberos/LDAP/locator) | TCP 53/88/135/389/464, UDP 53/88/389/464 | `Allow jz-all-users-...` (`...771`) |
 | | | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` → `map-web` `172.32.8.67` | TCP 80, 443 | (same rule) |
 | | | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` → internal ALB `ctb-frontend-private` (`172.32.10.27/.56`) | TCP 80, 443 | (same rule) |
+| | | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` → `linux0` `172.30.1.183` (TC VPC) | TCP 5000, 5050, 8080 | (same rule) |
+
+### `gc-portal-web` — three dashboards on non-standard ports (2026-08-06)
+`portal.gc.jetzero.aero` resolves to **`172.30.1.183`**, which is the instance tagged
+**`linux0`** (`i-009987e5e35ef71c8`, TC VPC, `tc_test_sg`) — i.e. the host previously listed
+under "pending Tier-4, ports TBD" is the portal. Scanned from `utility-win0` (same subnet):
+
+| Port | State | What answers |
+|---|---|---|
+| **5000** | open | HTTP 200, title *Dashboard - License Poll…* |
+| **5050** | open | HTTP, `Werkzeug/3.0.1 Python/3.9.23`, 302 → `/login` |
+| **8080** | open | HTTP 200, title *Dashboard* |
+| 8000 | closed | the "maybe 8000" guess — nothing listening |
+| 80 / 443 / 3000 / 8443 | closed | — |
+
+All three are **plain HTTP** — a TLS handshake on 5050 fails with "unexpected packet
+format", and `https://` fails on all three. So no 443 was published (unlike map/ctb, where
+443 was pre-published for future TLS; here TLS would land on these same non-standard ports).
+
+**No SG change was needed.** `tc_test_sg` (`sg-0a337e8b1b7270905`) already has an
+**all-protocols** ingress rule from `172.30.0.0/16` **and** `172.32.0.0/20`, and both
+connector `/28`s fall inside the latter — so every port on this host is already reachable
+from the connectors. That same rule is why scanning from `utility-win0` (`172.30.1.134`)
+is a faithful proxy for the connector path.
+
+⚠️ **Published by FQDN only, deliberately.** Adding `172.30.1.183` to this segment would
+make it an exact-IP segment and **shadow `gc-admin-rdp-ssh` (`...765`, `172.30.0.0/16` on
+22/3389)** for this host, silently removing admin RDP/SSH-by-IP to `linux0`. Name-only
+avoids that. See the most-specific-match note below for the by-name consequence.
 
 **map / ctb are HTTP-only today.** `map-web` listens on **80** only (no 443), and the
 `ctb-frontend-private` ALB has a single **HTTP :80** listener. 443 is published on
@@ -352,9 +381,9 @@ Also still outstanding: the `twc-sg` ingress for the connector `/28`s (see the S
 below) — without it TWC won't pass traffic even once DNS is fixed.
 
 **Most-specific-match (by design):** gc-admin **by-name** RDP/SSH to the engineer
-hosts (prd/sandbox/dev1/acp, tc-glo/tc-lic/jz-lic), utility-win0, and now **map** and
-**ctb** is shadowed by their exact FQDN segments → admins reach those **by IP** (the CIDR
-segment); every other gc host works by name via the `*.gc:22,3389` wildcard.
+hosts (prd/sandbox/dev1/acp, tc-glo/tc-lic/jz-lic), utility-win0, and now **map**, **ctb**
+and **portal** is shadowed by their exact FQDN segments → admins reach those **by IP** (the
+CIDR segment); every other gc host works by name via the `*.gc:22,3389` wildcard.
 
 **Two hard dependencies before any of this passes traffic:**
 1. **Target security groups** must allow the connector subnets (`172.32.10.192/28`, `172.32.10.208/28`) on the app ports. The TC-VPC server SGs are **manual (not CloudFormation)** so they're edited directly (drift-free). Done for the engineer servers (2026-06-30): `tc_prod_sg` (PRD/utility-win0) + `tc_test_sg` (ACP/Dev1/Sandbox) = TCP 80/443/3000/4544/8080/3389; `tc_license_sg` (TC-GLO/TC-LIC/jz-lic) = all TCP+UDP. Still pending: gc-admin RDP/SSH to the other ~23 servers, and the general-vpc web servers whose SGs **are** CFN-managed (stacks `kol-server`, `awg-server`, `simplerisk`, `boomi-atom-*` — not in this repo → update there).
@@ -387,7 +416,8 @@ aws ec2 authorize-security-group-ingress --region us-gov-west-1 --group-id sg-02
 TCP 80 from `172.32.0.0/16`, which covers both connector `/28`s.
 
 Pending Tier-4 (ports TBD): Cadenas, capital-essentials, SyndeiaCloudWithRLM,
-licproxy, linux0; web (80/443?) awg-web, kol-web, simplerisk.
+licproxy; web (80/443?) awg-web, kol-web, simplerisk. (`linux0` is `portal` — its three web
+dashboards are published as `gc-portal-web`; any *other* service on that host is still TBD.)
 
 ## Per-environment publishing strategy
 

@@ -1,5 +1,20 @@
 Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for IDs.
 2026-08-01: homies added (below).
+2026-08-06: portal added (below).
+
+[x] portal.gc.jetzero.aero 5000 5050 8080 - three dashboards - any JZ user
+    -> gc-portal-web (...802), jz-all-users-zpa-segment-grp, aws-gc connectors. Live.
+    Host is linux0 172.30.1.183 (TC VPC, tc_test_sg). Scanned 2026-08-06 from
+    utility-win0: 5000 open (HTTP 200 "Dashboard - License Poll"), 5050 open
+    (Werkzeug/Flask, 302 -> /login), 8080 open (HTTP 200 "Dashboard").
+    8000 CLOSED - nothing listening, so not published. 80/443/3000/8443 closed too.
+    All plain HTTP, no TLS on any of the three - so no 443 published.
+    No SG change needed: tc_test_sg already allows all protocols from 172.30.0.0/16
+    and 172.32.0.0/20 (both connector /28s are inside the latter).
+    Published by FQDN only - adding the IP would shadow gc-admin-rdp-ssh (...765)
+    for this host and kill admin RDP/SSH-by-IP to linux0.
+    NOTE: the jz-all-users rule (...771) is still open to ALL authenticated users,
+    not gated to Grp-JZ-ZScalerUsers (7d5ac633) - see below.
 
 [x] homies.jetzero.aero + *.homies.jetzero.aero / 10.1.130.60 80 443
     - any JZ user (Grp-ZPA-Access-JZUsers)
