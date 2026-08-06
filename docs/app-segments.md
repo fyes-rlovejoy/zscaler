@@ -11,6 +11,11 @@ All gc apps run on the `aws-gc-app-con-grp` connectors via server group
 a broad `*.gc.jetzero.aero` all-ports wildcard; **restructured 2026-06-30 to
 FQDN-based, per access group** (see "AWS GovCloud servers" below for the full
 group model). The old `aws-gc-zpa-segment-grp` + `aws-gc-domain` wildcard were
+> **Looking for "what is published and who can reach it"?** See
+> [access-matrix.md](access-matrix.md) — generated from live ZPA state by
+> `scripts/zpa-access-matrix.py`, so it never drifts. This file is the *why*:
+> design rationale, shadowing traps, and troubleshooting history.
+
 retired; `aws-gc-utility-win0-rdp` (`utility-win0.gc.jetzero.aero:3389`) moved to
 the `jz-all-users` group.
 

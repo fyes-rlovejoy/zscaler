@@ -32,11 +32,30 @@ cloudformation/
 scripts/
   deploy.sh                    # thin wrapper around aws cloudformation deploy
 docs/
+  access-matrix.md             # GENERATED: every service + who can reach it
+  app-segments.md              # published apps: rationale, shadowing, history
   architecture.md              # network + traffic-flow design
   decisions.md                 # decision log (why each choice was made)
   deployment.md                # step-by-step deploy / rollback runbook
+  services-to-add.md           # intake list for requested services
   zscaler-api.md               # phase 2: API enrollment notes (WIP)
+scripts/
+  zpa-access-matrix.py         # regenerates docs/access-matrix.md from live ZPA
 ```
+
+## Who can reach what
+
+[`docs/access-matrix.md`](docs/access-matrix.md) is the single answer to "which
+services are published and which groups have access". It is **generated from the
+live ZPA API** — regenerate it after any app-segment or access-rule change:
+
+```bash
+./scripts/zpa-access-matrix.py      # rewrites docs/access-matrix.md
+```
+
+It resolves access the way ZPA evaluates it (first matching rule by `ruleOrder`
+wins), so it also reports rules that are shadowed and therefore inert, and flags
+services still open to all authenticated users.
 
 ## Environment (discovered 2026-06-25)
 
