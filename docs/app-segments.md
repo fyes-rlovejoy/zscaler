@@ -272,6 +272,30 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | | | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` → `map-web` `172.32.8.67` | TCP 80, 443 | (same rule) |
 | | | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` → internal ALB `ctb-frontend-private` (`172.32.10.27/.56`) | TCP 80, 443 | (same rule) |
 | | | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` → `linux0` `172.30.1.183` (TC VPC) | TCP 5000, 5050, 8080 | (same rule) |
+| | | `gc-ctb-dev-web` (`...803`) | `internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com` → internal ALB `ctb-dev-frontend-private` (`172.32.10.165/.90`) | TCP 80 | (same rule) |
+
+### `gc-ctb-dev-web` — CTB dev frontend by raw ALB name (2026-08-06)
+Requested as `http://internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com/parts-management`
+for all JZ users. Published as the **host on TCP 80** — the ALB has a single
+**HTTP :80** listener, no 443.
+
+⚠️ **ZPA cannot scope an app segment to a URL path.** Segments are host+port, so
+publishing this grants the **whole** CTB dev frontend, not just `/parts-management`.
+That distinction is moot here anyway: `/` and `/parts-management` both return the
+same 815-byte `<title>Jetzero</title>` index, i.e. it is a single-page app and
+`/parts-management` is a client-side route. Path-level restriction would need a
+reverse proxy or app-level authz, not ZPA.
+
+**No SG change needed.** The ALB SG (`sg-0c5952760814a55ab`) already allows TCP 80
+from `172.32.0.0/16` and `172.30.0.0/16`; both connector `/28`s are inside the former.
+The ALB is in **general-vpc**, the same VPC as the connectors, so this path is local
+VPC routing — no TGW hop, unlike the TC-VPC services.
+
+**Published by ALB name only, not by IP:** ALB addresses rotate, and an exact-IP
+segment would shadow `gc-admin-rdp-ssh` (`...765`, `172.32.0.0/20` on 22/3389) for
+whichever IPs it currently holds. Worth giving this a friendly CNAME
+(e.g. `ctb-dev.gc.jetzero.aero`) and republishing on that name — the raw ELB name is
+unpleasant to type and changes if the ALB is ever recreated.
 
 ### `gc-portal-web` — three dashboards on non-standard ports (2026-08-06)
 `portal.gc.jetzero.aero` resolves to **`172.30.1.183`**, which is the instance tagged

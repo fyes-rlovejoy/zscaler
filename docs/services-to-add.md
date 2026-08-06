@@ -1,6 +1,21 @@
 Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for IDs.
 2026-08-01: homies added (below).
-2026-08-06: portal added (below).
+2026-08-06: portal + ctb-dev added (below).
+
+[x] internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com 80
+    - CTB dev frontend, asked for as /parts-management - any JZ user
+    -> gc-ctb-dev-web (...803), jz-all-users-zpa-segment-grp, aws-gc connectors. Live.
+    Internal ALB ctb-dev-frontend-private in general-vpc (172.32.10.165/.90), single
+    HTTP :80 listener, no 443. Verified 2026-08-06 from ctb-dev: / and
+    /parts-management both HTTP 200, 815B, <title>Jetzero</title> (SPA - the path is
+    a client-side route).
+    NOTE: ZPA segments are host+port - there is no path scoping, so the WHOLE dev
+    frontend is published, not just /parts-management.
+    No SG change needed: ALB sg-0c5952760814a55ab already allows 80 from
+    172.32.0.0/16 + 172.30.0.0/16, and both connector /28s are inside the former.
+    Published by ALB name only (IPs rotate; an exact-IP segment would shadow
+    gc-admin-rdp-ssh ...765 on 22/3389). TODO: give it a friendly CNAME such as
+    ctb-dev.gc.jetzero.aero and republish on that.
 
 [x] portal.gc.jetzero.aero 5000 5050 8080 - three dashboards - any JZ user
     -> gc-portal-web (...802), jz-all-users-zpa-segment-grp, aws-gc connectors. Live.

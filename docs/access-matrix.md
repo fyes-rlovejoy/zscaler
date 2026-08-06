@@ -15,7 +15,7 @@ Later matches are listed as shadowed and have no effect.
 - **(`NX_TC_Security`)** → `gc-fsxtank0-smb`, `gc-license-servers`, `gc-teamcenter`, `gc-teamworkcloud`
 - **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
-- **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb`
+- **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb`
 
 ## Service matrix
 
@@ -26,6 +26,7 @@ Later matches are listed as shadowed and have no effect.
 | `gc-ad-services` (`...773`) | `gc.jetzero.aero`, `*.gc.jetzero.aero` | TCP 53, 88, 135, 389, 464; UDP 53, 88, 389, 464 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-admin-rdp-ssh` (`...765`) | `172.30.0.0/16`, `172.32.0.0/20` | TCP 22, 3389 | `aws-gc-app-con-grp` | `gc-admin-zpa-segment-grp` | (`zpa-gc-admin`) |
 | `gc-admin-rdp-ssh-byname` (`...770`) | `*.gc.jetzero.aero` | TCP 22, 3389 | `aws-gc-app-con-grp` | `gc-admin-zpa-segment-grp` | (`zpa-gc-admin`) |
+| `gc-ctb-dev-web` (`...803`) | `internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com` | TCP 80 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` | TCP 80, 443 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` | TCP 445 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
 | `gc-license-servers` (`...766`) | `jz-lic.gc.jetzero.aero`, `tc-glo.gc.jetzero.aero`, `tc-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
@@ -57,6 +58,7 @@ can reach them — including external-user accounts.
 
 - `aws-lz-zpa-app-segment-subnet` (`aws-lz-zpa-segment-grp`)
 - `gc-ad-services` (`jz-all-users-zpa-segment-grp`)
+- `gc-ctb-dev-web` (`jz-all-users-zpa-segment-grp`)
 - `gc-ctb-web` (`jz-all-users-zpa-segment-grp`)
 - `gc-map-web` (`jz-all-users-zpa-segment-grp`)
 - `gc-portal-web` (`jz-all-users-zpa-segment-grp`)

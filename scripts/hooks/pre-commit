@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Regenerate docs/access-matrix.md from live ZPA state before each commit.
+#
+# Installed via core.hooksPath (see README). Tracked in git so it survives clones,
+# unlike .git/hooks.
+#
+# Design notes:
+#  - NEVER blocks a commit. The matrix is documentation; a ZPA/SSM outage, no
+#    network, or expired creds must not stop you committing. Failures warn and pass.
+#  - Ignores the generated-date line when deciding whether anything changed, so a
+#    commit on a new day does not churn the file when the config is identical.
+#  - Escape hatch: SKIP_ZPA_MATRIX=1 git commit ...
+#
+set -uo pipefail
+
+if [ -n "${SKIP_ZPA_MATRIX:-}" ]; then
+  echo "pre-commit: SKIP_ZPA_MATRIX set - not regenerating access matrix" >&2
+  exit 0
+fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+GEN="$ROOT/scripts/zpa-access-matrix.py"
+DOC="$ROOT/docs/access-matrix.md"
+
+[ -x "$GEN" ] || { echo "pre-commit: $GEN not executable - skipping" >&2; exit 0; }
+
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+
+# 90s ceiling: each API call re-reads SSM and re-signs in, so a hung ZPA endpoint
+# must not hold the commit open indefinitely.
+if ! timeout 90 "$GEN" -o "$TMP" >/dev/null 2>&1; then
+  echo "pre-commit: WARNING - could not regenerate access matrix (ZPA/SSM unreachable," >&2
+  echo "            creds expired, or timeout). Committing without refreshing it." >&2
+  echo "            Run ./scripts/zpa-access-matrix.py manually when you have access." >&2
+  exit 0
+fi
+
+[ -s "$TMP" ] || { echo "pre-commit: WARNING - generator produced an empty file, skipping" >&2; exit 0; }
+
+# Compare ignoring the date stamp so an unchanged config produces no diff.
+norm() { sed 's/^\*\*Generated [0-9][0-9-]* by/**Generated DATE by/' "$1"; }
+
+if [ -f "$DOC" ] && diff -q <(norm "$DOC") <(norm "$TMP") >/dev/null 2>&1; then
+  exit 0   # config unchanged - leave the existing file (and its date) alone
+fi
+
+cp "$TMP" "$DOC"
+git add "$DOC"
+echo "pre-commit: docs/access-matrix.md refreshed from live ZPA and staged." >&2
+exit 0

@@ -57,6 +57,18 @@ It resolves access the way ZPA evaluates it (first matching rule by `ruleOrder`
 wins), so it also reports rules that are shadowed and therefore inert, and flags
 services still open to all authenticated users.
 
+A **pre-commit hook** regenerates it automatically. It is tracked in
+`scripts/hooks/`, so enable it once per clone:
+
+```bash
+git config core.hooksPath scripts/hooks
+```
+
+The hook never blocks a commit — if ZPA or SSM is unreachable it warns and lets the
+commit through. It also ignores the generated-date line when deciding whether
+anything changed, so committing on a new day doesn't churn the file. To skip it:
+`SKIP_ZPA_MATRIX=1 git commit`.
+
 ## Environment (discovered 2026-06-25)
 
 - **Account:** `341370882819` (`aws-us-gov` partition)
