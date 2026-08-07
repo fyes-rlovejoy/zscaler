@@ -227,6 +227,15 @@ ZCC **Logout → Login** to pick up a fresh assertion.
 
 ### Entra group inventory (Object IDs, confirmed 2026-07-29)
 
+> **The names in this table are correct; ZPA's SCIM records disagree with some of them.**
+> A SCIM group's name in ZPA is what the group was called when it was *provisioned* and does
+> not follow a later rename in Entra. Confirmed 2026-08-07: `7d5ac633` is
+> `Grp-ZPA-Access-JZUsers` in Entra — the "All JZ users" group — while ZPA's SCIM record
+> still reads `Grp-JZ-ZScalerUsers`. Rules match on **Object ID**, never on name, so this is
+> cosmetic; but treat **Entra** as authoritative for names and this table as the reference.
+> [access-matrix.md](access-matrix.md) now flags any such disagreement in a dedicated column.
+
+
 | Group | Object ID | Purpose |
 |-------|-----------|---------|
 | `Grp-ZPA-Access-JZUsers` | `7d5ac633-053d-4eb9-b95d-c8843a370a42` | Grants JZ users access to ZPA at all; membership ⇒ every "any JZ user" service |

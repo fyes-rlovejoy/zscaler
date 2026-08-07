@@ -30,6 +30,19 @@ REPO = os.path.dirname(HERE)
 # The user IdP whose SCIM groups we use to resolve Entra Object IDs -> names.
 USER_IDP_ID = "72058199628316717"
 
+# Names confirmed against Entra itself. These WIN over ZPA's SCIM record.
+#
+# A SCIM group's name in ZPA reflects what the group was called when it was
+# provisioned and does NOT necessarily follow a later rename in Entra.
+# 7d5ac633 is exactly that case: Entra says `Grp-ZPA-Access-JZUsers` (confirmed
+# by the user 2026-08-07) while ZPA's SCIM record still says
+# `Grp-JZ-ZScalerUsers`. So SCIM is authoritative for *which* groups sync, but
+# not for their current names -- only Entra is.
+ENTRA_VERIFIED_NAMES = {
+    "7d5ac633-053d-4eb9-b95d-c8843a370a42": "Grp-ZPA-Access-JZUsers",
+    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering",
+}
+
 # Object IDs that are NOT in the SCIM sync scope, so the API cannot name them.
 # SCIM provisioning scope and the SAML groups claim are configured separately in
 # Entra, so absence here says nothing about whether gating works -- NX_TC_Security
@@ -40,8 +53,6 @@ FALLBACK_GROUP_NAMES = {
     "96e38cc3-e263-4edc-b99f-d26245bd9577": "zpa-lgb-admin",
     "043c783a-9c23-4aac-8ddb-daf1a16a7d9b": "NX_TC_Security",
     "1dc0148f-4ee3-4443-b2c2-1a084c000c4d": "Grp-ZPA-LGB-DFSAccess",
-    # Added to the engineers rule 2026-08-07 alongside NX_TC_Security.
-    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering",
 }
 
 IDENTITY_TYPES = ("SAML", "SCIM_GROUP", "SCIM", "POSTURE", "TRUSTED_NETWORK",
@@ -119,14 +130,18 @@ def main():
         print("FATAL: could not read app segments or access rules", file=sys.stderr)
         return 1
 
-    # Entra Object ID -> group name
+    # Entra Object ID -> group name.
+    # Precedence: Entra-confirmed > ZPA SCIM record > docs fallback.
     gname = dict(FALLBACK_GROUP_NAMES)
+    scim_name = {}
     synced = set()
     for g in scim:
         oid = g.get("idpGroupId")
         if oid:
+            scim_name[oid] = g.get("name")
             gname[oid] = g.get("name")
             synced.add(oid)
+    gname.update(ENTRA_VERIFIED_NAMES)
 
     # server group id -> connector group names (which site serves the app)
     srv_conn = {}
@@ -298,8 +313,8 @@ def main():
     # Identity group reference
     W("## Identity groups referenced by rules")
     W("")
-    W("| Group | Entra Object ID | In SCIM sync | Name source |")
-    W("|---|---|---|---|")
+    W("| Group | Entra Object ID | In SCIM sync | Name source | ZPA SCIM record |")
+    W("|---|---|---|---|---|")
     referenced = []
     for r in rules:
         for c in r.get("conditions", []) or []:
@@ -308,13 +323,36 @@ def main():
                     referenced.append(o.get("rhs"))
     for oid in sorted(set(referenced), key=lambda x: (gname.get(x) or "").lower()):
         in_sync = "yes" if oid in synced else "no"
-        src = "ZPA SCIM (authoritative)" if oid in synced else "docs/ — **unverified**"
-        W("| `%s` | `%s` | %s | %s |" % (gname.get(oid, "(unknown)"), oid, in_sync, src))
+        if oid in ENTRA_VERIFIED_NAMES:
+            src = "**Entra — confirmed**"
+        elif oid in synced:
+            src = "ZPA SCIM — *may lag an Entra rename*"
+        else:
+            src = "docs/ — **unverified**"
+        # surface a disagreement rather than hiding it
+        sn = scim_name.get(oid)
+        if sn and sn != gname.get(oid):
+            scim_col = "⚠️ `%s` (differs)" % sn
+        elif sn:
+            scim_col = "`%s`" % sn
+        else:
+            scim_col = "— (not synced)"
+        W("| `%s` | `%s` | %s | %s | %s |" % (
+            gname.get(oid, "(unknown)"), oid, in_sync, src, scim_col))
     W("")
-    W("> SCIM provisioning scope and the Entra SAML groups claim are configured")
-    W("> **separately**. A group absent from the SCIM sync can still gate correctly")
-    W("> (`NX_TC_Security` does), so \"In SCIM sync = no\" is not a fault — it only means")
-    W("> ZPA cannot tell us the group's current name, and the name shown came from docs.")
+    W("> **Two independent caveats — don't conflate them.**")
+    W(">")
+    W("> 1. *Which* groups sync is authoritative here; their **names** are not. A SCIM")
+    W(">    group's name is what it was called when provisioned and does **not** follow a")
+    W(">    later rename in Entra. `7d5ac633` is a live example: Entra says")
+    W(">    `Grp-ZPA-Access-JZUsers`, the SCIM record still says `Grp-JZ-ZScalerUsers`.")
+    W(">    Only Entra is authoritative for a current name — hence the ⚠️ column above.")
+    W("> 2. SCIM scope and the Entra SAML groups claim are configured **separately**, so a")
+    W(">    group absent from the sync can still gate correctly (`NX_TC_Security` does).")
+    W(">    \"In SCIM sync = no\" is not a fault.")
+    W("")
+    W("Rules match on **Object ID**, never on name, so a stale name is cosmetic — but it")
+    W("will mislead anyone reasoning about which group to add someone to.")
     W("")
 
     out = "\n".join(L) + "\n"
