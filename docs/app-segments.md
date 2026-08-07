@@ -264,7 +264,8 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | `gc-admin-zpa-segment-grp` | `...762` | `gc-admin-rdp-ssh` (`...765`) | `172.30.0.0/16` + `172.32.0.0/20` — **by IP** | TCP 22, 3389 | `Allow gc-admin-...` (`...768`) |
 | | | `gc-admin-rdp-ssh-byname` (`...770`) | `*.gc.jetzero.aero` — **by name** | TCP 22, 3389 | (same rule) |
 | | | `aws-gc-utility-win0-rdp` (`...749`) | `utility-win0.gc.jetzero.aero` (**admin-only**) | TCP 3389 | (same rule) |
-| `gc-engineers-zpa-segment-grp` | `...763` | `gc-license-servers` (`...766`) | `tc-glo` / `tc-lic` / `jz-lic`.gc.jetzero.aero | **all** TCP+UDP | `Allow gc-engineers-...` (`...769`) |
+| `gc-engineers-zpa-segment-grp` | `...763` | `gc-license-servers` (`...766`) | `tc-glo` / `tc-lic`.gc.jetzero.aero | **all** TCP+UDP | `Allow gc-engineers-...` (`...769`) |
+| | | `gc-jz-lic` (`...806`) | `jz-lic.gc.jetzero.aero` → **static** server `172.30.1.62` (not the `.9` the name resolves to) | **all** TCP+UDP | (same rule) |
 | | | `gc-teamcenter` (`...767`) | `prd` / `sandbox` / `dev1` / `acp`.gc.jetzero.aero | TCP 80, 443, 3000, 4544, 8080 | (same rule) |
 | | | `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` (FSx ONTAP SVM SMB LIF `172.30.1.193`) | TCP 445 | (same rule) |
 | | | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579, 8111, 8443, 10002 | (same rule) |
@@ -421,7 +422,7 @@ CIDR segment); every other gc host works by name via the `*.gc:22,3389` wildcard
 
 ### `jz-lic` — the published name points at the NIC without the license-port ingress (2026-08-07)
 
-**Open. Engineers cannot reach any license port on `jz-lic` by name.**
+**Resolved 2026-08-07 in ZPA only — see "Fix applied" below. No AWS change was made.**
 
 `jz-lic.gc.jetzero.aero` resolves to **`172.30.1.9`**, which is the *second* NIC on the
 license host `i-02ba8695851cfb74a` (tagged `jzeroserver-m4 (jz-lic)`). The all-TCP+UDP
@@ -444,22 +445,51 @@ addresses; only the SG differs.
 `tc-glo` (`172.30.1.122`) and `tc-lic` (`172.30.1.60`) are unaffected — their ENIs carry
 `tc_license_sg`.
 
-**Fix — attach `tc_license_sg` to the second ENI.** Preferred over adding license ports to
-`tc_prod_sg` (shared with PRD and utility-win0, which would over-broaden them) and over
-repointing DNS to `.62` (other consumers may expect `.9`). `--groups` replaces the whole
-set, so all three are listed:
+#### Why this is a ZPA problem at all — connectors are the source
 
-```bash
-aws ec2 modify-network-interface-attribute --region us-gov-west-1 \
-  --network-interface-id eni-0f92fe2f128771921 \
-  --groups sg-056b8e8be69abbee4 sg-0cdbe2eabbb0e6418 sg-04d3b86218e6d232d
-#          Licproxy-allow-internal-sg  tc_prod_sg        tc_license_sg (added)
-```
+Worth stating plainly, because it is the thing that makes ZPA differ from the VPN:
+**a ZCC session terminates in the Zscaler cloud, and the connector opens a fresh TCP
+connection to the app from its own address.** Every target therefore sees
+`172.32.10.192/28` or `172.32.10.208/28` as the source and must admit those `/28`s.
 
-Note this cannot be verified from inside AWS: `tc_license_sg` also allows all traffic from
+This is exactly why the license server works over OpenVPN but not ZPA. VPN clients arrive
+from inside `172.30.0.0/16`, and `tc_prod_sg` has a broad all-traffic rule covering
+`172.30.1.0/24`, `172.30.5.0/24`, `172.30.11.0/24`, `172.30.15.0/24`, `172.30.20.0/24` and
+`172.30.0.87/32` (OpenVPNAS0). The connectors are at `172.32.10.x`, which none of those
+match. Same host, same daemons, different source address.
+
+#### Fix applied (2026-08-07): static server group, no AWS change
+
+The obvious fix — attach `tc_license_sg` to `eni-0f92fe2f128771921` — was **deliberately not
+taken**, to avoid changing a shared AWS SG on a working license host for ZPA's benefit.
+Instead the override lives entirely in ZPA:
+
+| Object | ID | Detail |
+|---|---|---|
+| Server | `jz-lic-licnic` | `...804` — address **`172.30.1.62`** (the device-0 NIC, which has `tc_license_sg`) |
+| Server group | `gc-jz-lic-server-grp` | `...805` — **`dynamicDiscovery=false`**, bound to `aws-gc-app-con-grp` |
+| App segment | `gc-jz-lic` | `...806` — `jz-lic.gc.jetzero.aero`, all TCP+UDP, in `gc-engineers-zpa-segment-grp` |
+| App segment | `gc-license-servers` | `...766` — `jz-lic` **removed**; now `tc-glo` + `tc-lic` only |
+
+With `dynamicDiscovery=false` the connector forwards to the configured Server address instead
+of resolving the FQDN, so the client keeps typing `jz-lic.gc.jetzero.aero` while traffic lands
+on `.62`. The daemons listen on `::`, so they answer identically there. `jz-lic` had to be
+removed from `...766` first — ZPA rejects the same FQDN in two segments with overlapping ports.
+
+That a static server group overrides DNS is not theory: **`LGB-DFS1-RDP` was bound to the
+static `lgb-dcs-grp` whose only server was `lgb-dc1`, and RDP landed on the DC despite the
+FQDN being `lgb-dfs1`** (fixed 2026-06-30). Same mechanism, used deliberately.
+
+⚠️ **Static means brittle.** If that ENI's IP ever changes, `gc-jz-lic` breaks silently with
+no DNS to fall back on — the exact failure mode of the DFS1 bug. If the `.9` NIC ever gains
+`tc_license_sg`, delete `...806`/`...805`/`...804` and fold `jz-lic` back into `...766` to
+return to dynamic discovery.
+
+**Not verifiable from inside AWS:** `tc_license_sg` also allows all traffic from
 `172.30.0.0/16`, so a test from any TC-VPC host succeeds via that rule regardless and proves
-nothing about the connector path. No SSM-managed instance exists inside the connector `/28`s.
-Confirm from a ZCC client instead, or by the ZPA Access Log status.
+nothing about the connector path, and no SSM-managed instance sits inside the connector
+`/28`s. Confirm from a ZCC client against `jz-lic.gc.jetzero.aero` on `27100` or `5080`, or
+read the ZPA Access Log status.
 
 ### SG changes still needed for map / ctb / Teamwork Cloud (2026-07-29)
 Neither SG below is CloudFormation-managed (no `aws:cloudformation:*` tags), so they are
