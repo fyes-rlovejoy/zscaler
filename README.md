@@ -26,9 +26,12 @@ ports are opened to the connectors**.
 cloudformation/
   01-network.yaml              # App Connector subnets + RT associations
   02-app-connectors.yaml       # SG, IAM, launch template, ASG
+  03-target-access-sg.yaml     # reusable SG: attach to any ZPA target host
   params/
     01-network.params.json
     02-app-connectors.params.json
+    03-target-access-sg-tc.params.json
+    03-target-access-sg-general.params.json
 scripts/
   deploy.sh                    # thin wrapper around aws cloudformation deploy
 docs/

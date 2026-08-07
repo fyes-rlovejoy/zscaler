@@ -1,0 +1,8 @@
+[
+  { "ParameterKey": "VpcId", "ParameterValue": "vpc-09b4dbbf955d7862f" },
+  { "ParameterKey": "VpcLabel", "ParameterValue": "general" },
+  { "ParameterKey": "ConnectorCidr1", "ParameterValue": "172.32.10.192/28" },
+  { "ParameterKey": "ConnectorCidr2", "ParameterValue": "172.32.10.208/28" },
+  { "ParameterKey": "AllPorts", "ParameterValue": "true" },
+  { "ParameterKey": "ProjectTag", "ParameterValue": "zscaler-app-connectors" }
+]

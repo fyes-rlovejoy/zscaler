@@ -595,6 +595,65 @@ nothing about the connector path, and no SSM-managed instance sits inside the co
 `/28`s. Confirm from a ZCC client against `jz-lic.gc.jetzero.aero` on `27100` or `5080`, or
 read the ZPA Access Log status.
 
+### `zpa-connector-access` — the reusable target-side SG (2026-08-07)
+
+Every "published but no traffic" bug so far has the same shape: the app segment is right and
+the target's security group does not admit the connector `/28`s. It has cost us `map-web`,
+`twc-sg`, and `jz-lic`. The fix is to stop editing per-host SGs and instead attach one shared
+SG to whatever ZPA should reach.
+
+`cloudformation/03-target-access-sg.yaml` creates it — **one stack per VPC**, because security
+groups are VPC-scoped and can only attach to ENIs in their own VPC:
+
+```bash
+./scripts/deploy.sh sg-tc        # zpa-connector-access-tc      (vpc-027787006d6308eab)
+./scripts/deploy.sh sg-general   # zpa-connector-access-general (vpc-09b4dbbf955d7862f)
+```
+
+Default is **all TCP + all UDP** from both connector `/28`s (`AllPorts=true`). The reasoning:
+ZPA access policy already decides who reaches which app on which ports, so a per-host SG
+duplicating that is a second, drift-prone copy of the same intent. `AllPorts=false` gives a
+22/80/443/445/3389 subset for hosts where a network-layer backstop is wanted too.
+
+Note this is **narrower than what some hosts already permit** — `tc_test_sg` allows *all
+protocols* from the whole of `172.30.0.0/16` **and** `172.32.0.0/20`, i.e. both VPCs entirely.
+A connector-only all-ports rule is a tightening there, not a loosening.
+
+**Ingress is by CIDR, not by source SG, on purpose.** SG-to-SG references do not traverse a
+Transit Gateway, and TC-VPC targets are reached from general-vpc over
+`tgw-001c831e829b71b6f`. CIDR keeps one identical pattern in both VPCs, and the `/28`s are
+static and CFN-managed in `01-network.yaml`.
+
+**Attaching is a separate, manual step** — the target hosts are not managed by this repo.
+`--groups` **replaces** the whole set, so list the existing SGs too:
+
+```bash
+# read the current set first
+aws ec2 describe-network-interfaces --region us-gov-west-1 \
+  --network-interface-ids <eni-id> --query 'NetworkInterfaces[].Groups[].GroupId'
+
+# then attach additively
+aws ec2 modify-network-interface-attribute --region us-gov-west-1 \
+  --network-interface-id <eni-id> --groups <existing...> <zpa-connector-access-sg-id>
+```
+
+Once deployed, three open items collapse into "attach the SG":
+
+| Target | Today | After |
+|---|---|---|
+| `map-web` `172.32.8.67` | BLOCKED — `MAP-web-server-sg` lacks the `/28`s on 80 | attach `-general` |
+| `jetzeroteamworkcloud` `172.30.1.228` | BLOCKED — `twc-sg` lacks 3579/8111/8443/10002 | attach `-tc` |
+| `jz-lic` `eni-0f92fe2f128771921` (`172.30.1.9`) | worked around with a **static server group** | attach `-tc`, then the workaround can be retired |
+
+Retiring the `jz-lic` workaround afterwards means deleting `gc-jz-lic` (`...806`),
+`gc-jz-lic-server-grp` (`...805`) and `jz-lic-licnic` (`...804`), then adding
+`jz-lic.gc.jetzero.aero` back to `gc-license-servers` (`...766`) — returning that host to
+dynamic discovery and removing the silent-break-if-the-IP-changes risk.
+
+**Also update the CFN-managed web-server SGs' own repos** (`kol-server`, `awg-server`,
+`simplerisk`, `boomi-atom-*`) only if you prefer their templates to carry the rule. Attaching
+this SG avoids touching them at all, which is the drift-free option.
+
 ### SG changes still needed for map / ctb / Teamwork Cloud (2026-07-29)
 Neither SG below is CloudFormation-managed (no `aws:cloudformation:*` tags), so they are
 edited directly, drift-free — same as `tc_prod_sg`. **These two commands have not been run

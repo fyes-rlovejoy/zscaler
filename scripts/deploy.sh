@@ -4,7 +4,12 @@
 # Usage:
 #   ./scripts/deploy.sh network      # deploy/update the subnet stack
 #   ./scripts/deploy.sh connectors   # deploy/update the ASG stack
-#   ./scripts/deploy.sh validate     # validate both templates
+#   ./scripts/deploy.sh sg-tc        # target-access SG in the TC VPC
+#   ./scripts/deploy.sh sg-general   # target-access SG in general-vpc
+#   ./scripts/deploy.sh validate     # validate all templates
+#
+# The sg-* stacks only CREATE the attachable SG. Attaching it to a target host is a
+# separate step (see docs/app-segments.md) because those hosts are not managed here.
 #
 # Env overrides:
 #   REGION (default us-gov-west-1)
@@ -57,15 +62,23 @@ case "${1:-}" in
   connectors)
     deploy_stack "$CONNECTOR_STACK" "$CFN/02-app-connectors.yaml" "$CFN/params/02-app-connectors.params.json"
     ;;
+  sg-tc)
+    deploy_stack "zpa-target-access-tc" "$CFN/03-target-access-sg.yaml" \
+      "$CFN/params/03-target-access-sg-tc.params.json"
+    ;;
+  sg-general)
+    deploy_stack "zpa-target-access-general" "$CFN/03-target-access-sg.yaml" \
+      "$CFN/params/03-target-access-sg-general.params.json"
+    ;;
   validate)
-    for t in "$CFN/01-network.yaml" "$CFN/02-app-connectors.yaml"; do
+    for t in "$CFN/01-network.yaml" "$CFN/02-app-connectors.yaml" "$CFN/03-target-access-sg.yaml"; do
       echo ">> Validating $t"
       aws cloudformation validate-template --region "$REGION" --template-body "file://$t" >/dev/null \
         && echo "   OK"
     done
     ;;
   *)
-    echo "Usage: $0 {network|connectors|validate}" >&2
+    echo "Usage: $0 {network|connectors|sg-tc|sg-general|validate}" >&2
     exit 2
     ;;
 esac
