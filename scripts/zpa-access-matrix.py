@@ -38,22 +38,28 @@ USER_IDP_ID = "72058199628316717"
 # by the user 2026-08-07) while ZPA's SCIM record still says
 # `Grp-JZ-ZScalerUsers`. So SCIM is authoritative for *which* groups sync, but
 # not for their current names -- only Entra is.
+# All confirmed from the Entra group list 2026-08-07 (screenshot + user).
 ENTRA_VERIFIED_NAMES = {
     "7d5ac633-053d-4eb9-b95d-c8843a370a42": "Grp-ZPA-Access-JZUsers",
-    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering",
-}
-
-# Object IDs that are NOT in the SCIM sync scope, so the API cannot name them.
-# SCIM provisioning scope and the SAML groups claim are configured separately in
-# Entra, so absence here says nothing about whether gating works -- NX_TC_Security
-# is in this list and is confirmed working. Names below are from docs/ and are
-# UNVERIFIED against Entra; correct them if Entra says otherwise.
-FALLBACK_GROUP_NAMES = {
+    "e3fe58f8-6e11-4b38-aad0-5a32571c0838": "Grp-ZPA-Access-IT",
+    "90378717-d607-4f2c-b0a6-d66c0004ed82": "Grp-ZPA-Access-ExternalUsers",
+    "1dc0148f-4ee3-4443-b2c2-1a084c000c4d": "Grp-ZPA-LGB-DFSAccess",
     "a1fac989-d432-41b2-a5a1-155e18b3ad1f": "zpa-gc-admin",
     "96e38cc3-e263-4edc-b99f-d26245bd9577": "zpa-lgb-admin",
     "043c783a-9c23-4aac-8ddb-daf1a16a7d9b": "NX_TC_Security",
-    "1dc0148f-4ee3-4443-b2c2-1a084c000c4d": "Grp-ZPA-LGB-DFSAccess",
+    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering",
+    # Not referenced by any rule, so it will not appear in the generated table.
+    # Listed here so an operator grepping this file finds it: it is the mail
+    # DISTRIBUTION group with the same members as NX_TC_Security. Do NOT gate on
+    # it -- a distribution group is not a security group, so it is absent from a
+    # "Security groups" SAML claim. NX_TC_Security (043c783a) is the one to use.
+    "3bc59318-ad5a-473a-8fa0-e6e4fb81ab9e": "NX/TC Users (distribution - do not gate on)",
 }
+
+# Object IDs not confirmed against Entra and not in SCIM scope. Empty as of
+# 2026-08-07 -- every group referenced by a rule is now Entra-confirmed above.
+# Kept so future additions have an obvious home before someone verifies them.
+FALLBACK_GROUP_NAMES = {}
 
 IDENTITY_TYPES = ("SAML", "SCIM_GROUP", "SCIM", "POSTURE", "TRUSTED_NETWORK",
                   "COUNTRY_CODE", "PLATFORM", "CLIENT_TYPE", "IDP")

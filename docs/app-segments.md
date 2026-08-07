@@ -236,15 +236,43 @@ ZCC **Logout → Login** to pick up a fresh assertion.
 > [access-matrix.md](access-matrix.md) now flags any such disagreement in a dedicated column.
 
 
-| Group | Object ID | Purpose |
-|-------|-----------|---------|
-| `Grp-ZPA-Access-JZUsers` | `7d5ac633-053d-4eb9-b95d-c8843a370a42` | Grants JZ users access to ZPA at all; membership ⇒ every "any JZ user" service |
-| `Grp-ZPA-Access-ExternalUsers` | `90378717-d607-4f2c-b0a6-d66c0004ed82` | Lets non-JZ users onto ZPA but grants **no** services — intentionally has **no ZPA rule**; Entra app-assignment only |
-| `Grp-ZPA-LGB-DFSAccess` | `1dc0148f-4ee3-4443-b2c2-1a084c000c4d` | Explicit DFS/SMB grant, mainly for non-JZ users (JZ users get it via JZUsers) |
-| `Grp-ZPA-Access-IT` | `e3fe58f8-6e11-4b38-aad0-5a32571c0838` | Not yet mapped to any ZPA rule |
-| `zpa-gc-admin` | `a1fac989-d432-41b2-a5a1-155e18b3ad1f` | gc admin |
-| `zpa-lgb-admin` | `96e38cc3-e263-4edc-b99f-d26245bd9577` | lgb admin |
-| `NX_TC_Security` | `043c783a-9c23-4aac-8ddb-daf1a16a7d9b` | Engineers |
+**All names below confirmed against the Entra group list 2026-08-07.**
+
+| Group | Object ID | Type | Purpose |
+|-------|-----------|------|---------|
+| `Grp-ZPA-Access-JZUsers` | `7d5ac633-053d-4eb9-b95d-c8843a370a42` | Security | **The "All JZ users" group.** Grants JZ users access to ZPA at all; membership ⇒ every "any JZ user" service |
+| `Grp-ZPA-Access-ExternalUsers` | `90378717-d607-4f2c-b0a6-d66c0004ed82` | Security | Lets non-JZ users onto ZPA but grants **no** services — intentionally has **no ZPA rule**; Entra app-assignment only |
+| `Grp-ZPA-LGB-DFSAccess` | `1dc0148f-4ee3-4443-b2c2-1a084c000c4d` | Security | Explicit DFS/SMB grant, mainly for non-JZ users (JZ users get it via JZUsers) |
+| `Grp-ZPA-Access-IT` | `e3fe58f8-6e11-4b38-aad0-5a32571c0838` | Security | **Still mapped to no ZPA rule — grants nothing today.** See "IT access" below |
+| `zpa-gc-admin` | `a1fac989-d432-41b2-a5a1-155e18b3ad1f` | Security | gc admin |
+| `zpa-lgb-admin` | `96e38cc3-e263-4edc-b99f-d26245bd9577` | Security | lgb admin |
+| `NX_TC_Security` | `043c783a-9c23-4aac-8ddb-daf1a16a7d9b` | Security | **Engineers — this is the one rule `...769` gates on** |
+| `NX/TC Users` | `3bc59318-ad5a-473a-8fa0-e6e4fb81ab9e` | **Distribution** | Same members as `NX_TC_Security`. ⚠️ **Never gate on this** — see below |
+| `Engineering` | `a5f4a1b9-484d-4224-a734-e402e2a716fe` | Security | Added to rule `...769` as an OR peer of `NX_TC_Security` 2026-08-07; may carry the same membership |
+
+⚠️ **Two NX/TC groups exist — the rule uses the security one, which is correct.**
+`NX/TC Users` (`3bc59318`) is a **distribution** group holding the same members as
+`NX_TC_Security` (`043c783a`). Rule `...769` gates on `043c783a`. Keep it that way: a
+distribution group is not a security group, so it is **absent from a "Security groups" SAML
+claim** and gating on it would match nobody (or break if the claim scope is ever narrowed).
+The distribution group is recorded here only so nobody swaps it in by mistake.
+
+### IT access — `Grp-ZPA-Access-IT` grants nothing yet
+
+ZPA has no inheritance (see "Admins do not inherit user access" above), and **nesting
+`Grp-ZPA-Access-IT` inside `Grp-ZPA-Access-JZUsers` will not work** for the same reason
+nesting fails for admins: the SAML claim carries **direct** memberships only, so an IT user
+would never present `7d5ac633`.
+
+So "IT automatically gets what JZ users get" has to be one of:
+
+1. **OR `Grp-ZPA-Access-IT` into every JZUsers-gated rule** — the same convention already used
+   for `zpa-lgb-admin` on `...801`. Today that means `...801` and `...796`; also `...771` and
+   `...795`→`...796` when their gating is enforced. Keeps one Entra group per role with no
+   duplicated membership, at the cost of remembering the OR on every future gated rule.
+2. **Put IT users in `Grp-ZPA-Access-JZUsers` as direct members too** — zero ZPA changes, now
+   or ever, and every future JZUsers-gated rule covers them automatically. Cost: membership
+   lives in two places, so removing someone from IT does not remove their JZ-user access.
 
 > ⚠️ The "user" rules are still **open to all authenticated**, i.e. anyone assigned to the
 > ZPA app in Entra — which includes `Grp-ZPA-Access-ExternalUsers`. Until the open rules
