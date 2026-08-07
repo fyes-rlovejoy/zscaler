@@ -31,6 +31,42 @@ The identifier embeds ZPA USER IdP `72058199628316717` — that is how you know 
 app. **Not** `ZScaler ZIA SSO` (`zscalergov.net`), which is a different product and whose
 groups claim emits `cloud_displayname`.
 
+## What assignment does and does not do
+
+Three mechanisms get conflated here. They are independent:
+
+| Mechanism | Controlled by | Governs |
+|---|---|---|
+| **Can the user log into ZPA at all?** | Entra **app assignment** (when *User assignment required* = Yes) | Authentication to the app |
+| **Which groups ride in the assertion?** | **`groupMembershipClaims`** | What rules can match on |
+| **What can they reach?** | **ZPA access rules** | Services |
+
+Consequences worth stating plainly, because each has been assumed wrong at least once:
+
+- **Assigning a group does NOT put it in the claim** while the scope is `SecurityGroup`.
+  Assignment only feeds the claim under `ApplicationGroup`. Assigning the `Engineers` M365
+  group and changing nothing else achieves nothing for gating.
+- **`groupMembershipClaims` is a single value, not a union.** It is one of `None` /
+  `SecurityGroup` / `DirectoryRole` / `ApplicationGroup` / `All`. `ApplicationGroup`
+  **replaces** security-group emission — you do *not* get "all security groups plus the
+  assigned ones". This is the entire reason Step 1 below must assign every group already used
+  by a rule: unassigned security groups stop being emitted the moment you flip.
+- **`"All"` is the only superset** (security + M365 + distribution). It needs no assignments,
+  but emits every group a user belongs to, which makes the >150-group overage *worse*. It is
+  the opposite trade from this runbook.
+- **Assignment does grant login.** If *User assignment required* = Yes, assigning a group lets
+  all its members authenticate to ZPA. The design of `Grp-ZPA-Access-ExternalUsers` — assigned
+  but deliberately referenced by no rule — only makes sense under that setting, so assume it
+  is Yes until the `appRoleAssignmentRequired` pre-check says otherwise.
+- Therefore assigning a group while leaving the claim at `SecurityGroup` produces the
+  `ExternalUsers` outcome by accident: its members can log into ZPA and reach **nothing**.
+
+> **Cheaper alternative to this whole runbook.** If the only goal is to gate on a group that
+> happens to be M365, a **security group mirroring it** (dynamic, if membership should not be
+> maintained twice) referenced by the rule achieves the same thing with no claim change, no
+> login-scope side effect, and no assignment sequence. Do the `ApplicationGroup` migration when
+> you want the **overage fix** on its own merits — not merely to accommodate one group type.
+
 ## Pre-checks
 
 1. **Entra ID P1** — group-based app assignment requires it. Without P1 you can only assign
