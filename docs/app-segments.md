@@ -221,9 +221,10 @@ Its Entra display name is **`Engineering`** (confirmed by the user 2026-08-07). 
 SCIM scope, so the name lives in `FALLBACK_GROUP_NAMES` in `scripts/zpa-access-matrix.py`
 rather than being read from the API.
 
-Members still need the usual two things beyond membership: the group **assigned to the
-Zscaler ZPA enterprise app** in Entra if the groups claim is scoped to assigned groups, and a
-ZCC **Logout → Login** to pick up a fresh assertion.
+Beyond membership, members need only a ZCC **Logout → Login** to pick up a fresh assertion.
+No app assignment is required for the group to reach the claim — the app's
+`groupMembershipClaims` is `SecurityGroup` (confirmed 2026-08-07, see below), so membership
+in any security group is enough.
 
 ### Entra group inventory (Object IDs, confirmed 2026-07-29)
 
@@ -296,18 +297,50 @@ whenever their gating is enforced: `...796` (lgb DFS) and `...771` (jz-all-users
 so an admin would never carry `Grp-ZPA-Access-JZUsers` and the rule would not match. It
 looks correct in Entra and fails in ZPA.
 
-Entra side: set the Zscaler ZPA app's **groups claim** to "Groups assigned to the
-application" (avoids the >150-group overage) and **assign** these groups + the
-general user population to the app (app assignment = who can use ZPA at all).
+### The Entra app and its groups claim (confirmed from the manifest 2026-08-07)
+
+The enterprise app ZPA authenticates users against is **`Zscaler Private Access (ZPA)`**
+(appId `2a045b1b-5f31-40c6-96b2-a9708fc27552`). Identified unambiguously by its identifier
+URI, which embeds the ZPA **USER** IdP ID:
+`https://samlsp.zpagov.us/auth/metadata/72058199628316717`.
+
+> Do not confuse it with **`ZScaler ZIA SSO`** (`zscalergov.net`,
+> `login.zscalergov.net/sfc_sso`), a separate app for Internet Access. That one emits its
+> groups claim as **`cloud_displayname`**, so if ZPA ever pointed at it every rule here
+> would fail — they all match Object IDs, not names.
+
+| Setting | Value | Consequence |
+|---|---|---|
+| `groupMembershipClaims` | **`SecurityGroup`** | **Membership alone is sufficient.** A security group appears in the claim without being assigned to the app |
+| `optionalClaims` | `null` | Groups are emitted as **Object IDs (GUIDs)**, which is what every rule matches |
+| Group types emitted | security groups only | **Distribution groups are excluded** — hence `NX/TC Users` (`3bc59318`) can never gate anything |
+
+**This corrects an earlier claim in these docs.** They previously stated the claim was
+scoped to "Groups assigned to the application". It is not — it is `SecurityGroup`. So
+per-group app assignment is **not** a precondition for gating, and a new group (e.g.
+`Engineering`) needs only membership plus a fresh login.
+
+App assignment is still a separate, real control: if the enterprise app has *"User
+assignment required"* set, it governs **who can use ZPA at all**. That is not the same thing
+as whether a group lands in the claim, and the two were previously conflated here.
+
+⚠️ **The >150-group overage is NOT mitigated.** These docs claimed the assigned-groups
+scoping avoided it. Under `SecurityGroup`, *every* security group a user belongs to is
+emitted, so any user over the SAML limit gets a Graph **link** instead of the group list.
+ZPA cannot follow it, so gating fails **silently** for that user while working for everyone
+else. If that ever appears, the fixes are to switch to `ApplicationGroup` (and assign every
+gating group) or to configure group filtering on the claim.
 
 > ⚠️ **Gating gotcha (cost us the fsxtank0 saga, 2026-06-30):** for a gated rule to
-> match, three things must all be true — (1) the user is a **member** of the Entra
-> group, (2) the group is **assigned to the Zscaler ZPA app** (required when the
-> claim is scoped to "Groups assigned to the application" — otherwise Entra omits it
-> even for members), and (3) the user has **re-authenticated** since the change (ZCC
-> Logout → Login) so the new group is in the SAML assertion. Miss any one and the
-> rule denies with `BRK_MT_SETUP_FAIL_NO_POLICY_FOUND` — see
-> [troubleshooting.md](troubleshooting.md).
+> match, **two** things must both be true — (1) the user is a **member** of the Entra
+> **security** group, and (2) the user has **re-authenticated** since the change (ZCC
+> Logout → Login) so the group is in the SAML assertion. Miss either and the rule denies
+> with `BRK_MT_SETUP_FAIL_NO_POLICY_FOUND` — see [troubleshooting.md](troubleshooting.md).
+>
+> Revised 2026-08-07: this used to list a third condition, "the group is assigned to the
+> ZPA app". That is **not** required — the app's `groupMembershipClaims` is `SecurityGroup`,
+> not `ApplicationGroup`, so membership alone puts a security group in the claim. App
+> assignment separately controls who may use ZPA at all; it is not a claim precondition.
 
 ## AWS GovCloud servers — gc-admin / engineers / jz-all-users (2026-06-30)
 
