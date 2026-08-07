@@ -86,6 +86,31 @@ connection (`broker8a.pdx2.zpagov.us:443`) and `ZPN_STATUS_AUTHENTICATED`.
 `broker*.pdx2.zpagov.us`); the appliance has no SSM agent, so debugging needs SSH
 via a bastion. See [deployment.md](deployment.md#troubleshooting).
 
+## D10 — keep the Entra groups claim on `SecurityGroup`; do **not** move to `ApplicationGroup`
+**Decision:** Leave the ZPA enterprise app's `groupMembershipClaims` as **`SecurityGroup`**.
+Gate only on **security** groups. Where a mail/M365 group needs to drive access, mirror its
+membership into a security group (as `Engineers_Security` `40331db6-…` does for the
+engineering M365 groups) rather than widening the claim.
+**Why:** `ApplicationGroup` **replaces** security-group emission instead of adding to it, so
+flipping it makes every unassigned gating group invisible at once — gc-admin RDP/SSH, lgb
+admin, Proxmox, GLPI, homies, DFS and all engineering apps. Six groups would have to be
+assigned first, in order. Worse, claims are minted at login, so an error would surface as
+scattered denials over hours rather than one clean outage. It would also add permanent
+overhead: every future gating group would need assignment *and* a rule reference, with silent
+failure as the penalty for forgetting. The only thing it bought us — gating on an M365 group —
+was obtained for free with a mirrored security group.
+**Accepted risk:** the **>150-group SAML overage** stays unmitigated. A user in more than ~150
+security groups gets a Graph link instead of the group list; ZPA cannot follow it and denies
+that user **silently** while everyone else works. Tell: a **single-user-only** failure that
+survives a ZCC re-login. Recorded in [troubleshooting.md](troubleshooting.md).
+**Revisit if:** that overage is actually observed, or group sprawl approaches the limit. The
+full procedure is preserved, marked do-not-do, in
+[entra-appgroup-migration.md](entra-appgroup-migration.md).
+**Also settled here:** gate only on groups that are `securityEnabled` and not
+`groupTypes: ["Unified"]`. A wrong-type operand never matches and reads as a working config —
+it cost us a same-day add-and-remove of the `Engineering` M365 group (`a5f4a1b9-…`) on rule
+`...769`.
+
 ---
 _Open items / revisit later:_
 - Connector group strategy & naming (phase 2, ZPA portal/API).

@@ -227,9 +227,10 @@ unmatchable**: it looked correct in both Entra and ZPA and would have granted no
 engineering M365 groups, which is what makes it work under the current claim scope. Chosen
 over the alternatives on blast radius: no Attributes & Claims change, no app-assignment
 sequence, and no widening of who can log into ZPA. See
-[entra-appgroup-migration.md](entra-appgroup-migration.md) for the option comparison and for
-the `ApplicationGroup` migration, which remains worth doing on its own merits (it eliminates
-the >150-group overage) but was **not** needed for this.
+[entra-appgroup-migration.md](entra-appgroup-migration.md) for the option comparison. The
+`ApplicationGroup` migration described there is **rejected — do not do it** (decision D10);
+the >150-group overage it would have fixed is an accepted risk, documented in
+[troubleshooting.md](troubleshooting.md).
 
 **Lesson worth generalising:** before gating on a group, confirm it is `securityEnabled` and
 not `groupTypes: ["Unified"]`. A wrong-type operand fails silently and looks like a working

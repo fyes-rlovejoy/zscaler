@@ -33,7 +33,7 @@ scripts/
   deploy.sh                    # thin wrapper around aws cloudformation deploy
 docs/
   access-matrix.md             # GENERATED: every service + who can reach it
-  entra-appgroup-migration.md  # runbook: groups claim -> ApplicationGroup (M365 groups)
+  entra-appgroup-migration.md  # REJECTED (D10): groups claim -> ApplicationGroup. Do not do
   app-segments.md              # published apps: rationale, shadowing, history
   architecture.md              # network + traffic-flow design
   decisions.md                 # decision log (why each choice was made)

@@ -1,27 +1,41 @@
-# Runbook — move the ZPA groups claim to `ApplicationGroup`
+# DO NOT DO — rejected: moving the ZPA groups claim to `ApplicationGroup`
 
-Switch the Entra groups claim from `SecurityGroup` to `ApplicationGroup` (UI: *"Groups
-assigned to the application"*) so that **only groups assigned to the ZPA app** are emitted.
+> **Decision 2026-08-07: do not execute this.** Kept as a reference, not a plan. See
+> [decisions.md](decisions.md) **D10**.
+>
+> The procedure below is *correct* — it would work if followed exactly. It is rejected on
+> **risk versus benefit**, not on accuracy. Do not run it because someone finds this file and
+> assumes it is pending work.
 
-> **Status 2026-08-07: not done, and no longer urgent.** The immediate driver — gating on an
-> engineering M365 group — was solved instead with `Engineers_Security`
-> (`40331db6-1610-44dc-8d62-7d570d834276`), a security group populated with those M365
-> members. That works under the existing `SecurityGroup` claim with no Entra SSO change.
-> This runbook remains valid and worth executing for the **overage fix** below, on its own
-> merits rather than to accommodate a group type.
+**Why rejected:**
 
-**Why bother:**
-- **Lets M365 and distribution groups gate.** Under `SecurityGroup` they are never emitted.
-  Under `ApplicationGroup`, any *assigned* group is emitted regardless of type — which is the
-  only supported way to gate on the `Engineers` M365 group.
-- **Eliminates the >150-group overage.** Under `SecurityGroup` every security group a user
-  belongs to is emitted; past the SAML limit Entra substitutes a Graph link that ZPA cannot
-  follow, and that user is denied **silently** while everyone else works. Restricting the
-  claim to ~8 assigned groups removes the risk entirely.
+- **Its driver is gone.** The reason to do it was gating on an engineering M365 group. That
+  was solved with `Engineers_Security` (`40331db6-1610-44dc-8d62-7d570d834276`) — a security
+  group holding those M365 members — which works under the existing `SecurityGroup` claim
+  with no Entra SSO change at all.
+- **The blast radius is the whole estate.** `ApplicationGroup` **replaces** security-group
+  emission rather than adding to it, so the instant it is flipped every gating group that is
+  not assigned goes dark: gc-admin RDP/SSH, lgb admin, Proxmox, GLPI, homies, DFS and all
+  engineering apps. Six groups must be assigned first, in the right order.
+- **It fails gradually, which is worse.** Claims are minted at login, so a mistake would not
+  show up as one clean outage — it would surface as scattered, confusing denials over hours
+  as people re-authenticate.
+- **It adds permanent overhead.** Every future gating group would then need *two* steps
+  (assign to the app **and** reference in the rule) instead of one, forever, with silent
+  failure as the penalty for forgetting.
 
-**The one way to get this wrong:** flip the setting before assigning the groups. Under
-`ApplicationGroup` an unassigned group is invisible, so every gated rule denies.
-**Assign first, flip second.**
+**What is accepted by not doing it:** the **>150-group overage** stays unmitigated. Under
+`SecurityGroup` every security group a user belongs to is emitted, so a user past the SAML
+limit receives a Graph link ZPA cannot follow and is denied **silently** while everyone else
+works. This is a live, accepted risk — recorded in
+[troubleshooting.md](troubleshooting.md) as the thing to suspect for a **single-user-only**
+failure that survives a re-login. Revisit only if that actually happens, or if group sprawl
+starts approaching the limit.
+
+**What is still worth reading here:** the *"What assignment does and does not do"* section
+below. It is the authoritative note on how Entra app assignment, `groupMembershipClaims` and
+ZPA access rules relate — three things that were each assumed wrong at least once during the
+work of 2026-08-07. That part is reference material regardless of this decision.
 
 ---
 
@@ -73,6 +87,14 @@ Consequences worth stating plainly, because each has been assumed wrong at least
 > maintained twice) referenced by the rule achieves the same thing with no claim change, no
 > login-scope side effect, and no assignment sequence. Do the `ApplicationGroup` migration when
 > you want the **overage fix** on its own merits — not merely to accommodate one group type.
+
+---
+
+# Everything below is the REJECTED procedure — DO NOT EXECUTE
+
+Retained only so the decision can be reversed on evidence rather than re-derived from
+scratch. If you are reading this as a task list, stop and read D10 in
+[decisions.md](decisions.md) first.
 
 ## Pre-checks
 
