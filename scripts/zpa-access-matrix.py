@@ -40,9 +40,8 @@ FALLBACK_GROUP_NAMES = {
     "96e38cc3-e263-4edc-b99f-d26245bd9577": "zpa-lgb-admin",
     "043c783a-9c23-4aac-8ddb-daf1a16a7d9b": "NX_TC_Security",
     "1dc0148f-4ee3-4443-b2c2-1a084c000c4d": "Grp-ZPA-LGB-DFSAccess",
-    # Added to the engineers rule 2026-08-07 alongside NX_TC_Security. Display name
-    # not supplied and not verifiable from here -- correct it once known.
-    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "engineering group (display name unconfirmed)",
+    # Added to the engineers rule 2026-08-07 alongside NX_TC_Security.
+    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering",
 }
 
 IDENTITY_TYPES = ("SAML", "SCIM_GROUP", "SCIM", "POSTURE", "TRUSTED_NETWORK",

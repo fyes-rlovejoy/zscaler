@@ -12,7 +12,7 @@ Later matches are listed as shadowed and have no effect.
 ## Who can reach what
 
 - **(`Grp-JZ-ZScalerUsers` OR `zpa-lgb-admin`)** → `lgb-help-web`, `lgb-homies-web`
-- **(`NX_TC_Security`)** → `gc-fsxtank0-smb`, `gc-jz-lic`, `gc-license-servers`, `gc-teamcenter`, `gc-teamworkcloud`
+- **(`NX_TC_Security` OR `Engineering`)** → `gc-fsxtank0-smb`, `gc-jz-lic`, `gc-license-servers`, `gc-teamcenter`, `gc-teamworkcloud`
 - **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
 - **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb`
@@ -28,13 +28,13 @@ Later matches are listed as shadowed and have no effect.
 | `gc-admin-rdp-ssh-byname` (`...770`) | `*.gc.jetzero.aero` | TCP 22, 3389 | `aws-gc-app-con-grp` | `gc-admin-zpa-segment-grp` | (`zpa-gc-admin`) |
 | `gc-ctb-dev-web` (`...803`) | `internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com` | TCP 80 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` | TCP 80, 443 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
-| `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` | TCP 445 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
-| `gc-jz-lic` (`...806`) | `jz-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
-| `gc-license-servers` (`...766`) | `tc-glo.gc.jetzero.aero`, `tc-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
+| `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` | TCP 445 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineering`) |
+| `gc-jz-lic` (`...806`) | `jz-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineering`) |
+| `gc-license-servers` (`...766`) | `tc-glo.gc.jetzero.aero`, `tc-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineering`) |
 | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` | TCP 80, 443 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` | TCP 5000, 5050, 8080 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
-| `gc-teamcenter` (`...767`) | `acp.gc.jetzero.aero`, `sandbox.gc.jetzero.aero`, `prd.gc.jetzero.aero`, `dev1.gc.jetzero.aero` | TCP 80, 443, 3000, 4544, 8080 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
-| `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero`, `172.30.1.228` | TCP 3579, 8111, 8443, 10002 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security`) |
+| `gc-teamcenter` (`...767`) | `acp.gc.jetzero.aero`, `sandbox.gc.jetzero.aero`, `prd.gc.jetzero.aero`, `dev1.gc.jetzero.aero` | TCP 80, 443, 3000, 4544, 8080 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineering`) |
+| `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero`, `172.30.1.228` | TCP 3579, 8111, 8443, 10002 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineering`) |
 | `lgb-ad-services` (`...755`) | `corp.jetzero.aero`, `lgb-dc1.corp.jetzero.aero` | TCP 53, 88, 135, 389, 445, 464; UDP 53, 88, 389, 464 | `lgb-pve-zpa-app-con-grp` | `lgb-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `lgb-corp-smb` (`...756`) | `*.corp.jetzero.aero` | TCP 445 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `lgb-dc1-rdp` (`...760`) | `10.1.130.10`, `lgb-dc1.corp.jetzero.aero` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
@@ -77,6 +77,7 @@ No `APP_GROUP` condition, so these are evaluated for all traffic.
 
 | Group | Entra Object ID | In SCIM sync | Name source |
 |---|---|---|---|
+| `Engineering` | `a5f4a1b9-484d-4224-a734-e402e2a716fe` | no | docs/ — **unverified** |
 | `Grp-JZ-ZScalerUsers` | `7d5ac633-053d-4eb9-b95d-c8843a370a42` | yes | ZPA SCIM (authoritative) |
 | `Grp-ZPA-LGB-DFSAccess` | `1dc0148f-4ee3-4443-b2c2-1a084c000c4d` | no | docs/ — **unverified** |
 | `NX_TC_Security` | `043c783a-9c23-4aac-8ddb-daf1a16a7d9b` | no | docs/ — **unverified** |
