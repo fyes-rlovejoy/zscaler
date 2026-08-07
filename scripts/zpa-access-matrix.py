@@ -47,7 +47,11 @@ ENTRA_VERIFIED_NAMES = {
     "a1fac989-d432-41b2-a5a1-155e18b3ad1f": "zpa-gc-admin",
     "96e38cc3-e263-4edc-b99f-d26245bd9577": "zpa-lgb-admin",
     "043c783a-9c23-4aac-8ddb-daf1a16a7d9b": "NX_TC_Security",
-    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering",
+    "40331db6-1610-44dc-8d62-7d570d834276": "Engineers_Security",
+    # Superseded 2026-08-07 by Engineers_Security. Kept only so the ID is greppable:
+    # it is no longer referenced by any rule. M365/Unified groups are not emitted under
+    # groupMembershipClaims=SecurityGroup, so gating on it could never have matched.
+    "a5f4a1b9-484d-4224-a734-e402e2a716fe": "Engineering (M365 - superseded, unused)",
     # Not referenced by any rule, so it will not appear in the generated table.
     # Listed here so an operator grepping this file finds it: it is the mail
     # DISTRIBUTION group with the same members as NX_TC_Security. Do NOT gate on

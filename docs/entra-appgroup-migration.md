@@ -3,6 +3,13 @@
 Switch the Entra groups claim from `SecurityGroup` to `ApplicationGroup` (UI: *"Groups
 assigned to the application"*) so that **only groups assigned to the ZPA app** are emitted.
 
+> **Status 2026-08-07: not done, and no longer urgent.** The immediate driver — gating on an
+> engineering M365 group — was solved instead with `Engineers_Security`
+> (`40331db6-1610-44dc-8d62-7d570d834276`), a security group populated with those M365
+> members. That works under the existing `SecurityGroup` claim with no Entra SSO change.
+> This runbook remains valid and worth executing for the **overage fix** below, on its own
+> merits rather than to accommodate a group type.
+
 **Why bother:**
 - **Lets M365 and distribution groups gate.** Under `SecurityGroup` they are never emitted.
   Under `ApplicationGroup`, any *assigned* group is emitted regardless of type — which is the
@@ -100,7 +107,7 @@ listed rules deny.**
 |---|---|---|
 | `Grp-ZPA-Access-JZUsers` | `7d5ac633-053d-4eb9-b95d-c8843a370a42` | `...796` lgb-dfs groups (order 9); `...801` lgb-jzusers (order 10) |
 | `NX_TC_Security` | `043c783a-9c23-4aac-8ddb-daf1a16a7d9b` | `...769` gc-engineers (order 6) |
-| `Engineering` | `a5f4a1b9-484d-4224-a734-e402e2a716fe` | `...769` gc-engineers (order 6) |
+| `Engineers_Security` | `40331db6-1610-44dc-8d62-7d570d834276` | `...769` gc-engineers (order 6) |
 | `zpa-gc-admin` | `a1fac989-d432-41b2-a5a1-155e18b3ad1f` | `...768` gc-admin (order 5) |
 | `zpa-lgb-admin` | `96e38cc3-e263-4edc-b99f-d26245bd9577` | `...759` lgb-admin (order 4); `...801` lgb-jzusers (order 10) |
 | `Grp-ZPA-LGB-DFSAccess` | `1dc0148f-4ee3-4443-b2c2-1a084c000c4d` | `...796` lgb-dfs groups (order 9) |

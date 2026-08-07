@@ -197,7 +197,7 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 
 | Rule (segment group) | Entra group (Object ID) | Status |
 |----------------------|-------------------------|--------|
-| engineers (`gc-engineers-zpa-segment-grp`) | `NX_TC_Security` (`043c783a-9c23-4aac-8ddb-daf1a16a7d9b`) **OR** `Engineering` (`a5f4a1b9-484d-4224-a734-e402e2a716fe`, added 2026-08-07) | ✅ gated 2026-06-30, second group added 2026-08-07 |
+| engineers (`gc-engineers-zpa-segment-grp`) | `NX_TC_Security` (`043c783a-9c23-4aac-8ddb-daf1a16a7d9b`) **OR** `Engineers_Security` (`40331db6-1610-44dc-8d62-7d570d834276`) | ✅ gated 2026-06-30, second group added 2026-08-07 |
 | gc-admin (`gc-admin-zpa-segment-grp`) | `zpa-gc-admin` (`a1fac989-d432-41b2-a5a1-155e18b3ad1f`) | ✅ gated 2026-06-30 |
 | lgb-admin (`lgb-admin-zpa-segment-grp`) | `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | ✅ gated 2026-06-30 |
 | lgb DFS (`lgb-dfs-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` | ⏸ rule built (`...796`) but **inert** — the open rule `...795` still wins. Delete `...795` to enforce, **after** the DFS rollout. |
@@ -205,26 +205,38 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 | lgb users (`lgb-zpa-segment-grp` — AD only) | — (open / all authenticated) | open by design: AD auth/DNS/DFS referral. `lgb-help-web` moved out to the gated group 2026-08-01 |
 | jz-all-users (`jz-all-users-zpa-segment-grp`) | should be `Grp-ZPA-Access-JZUsers` | ⏳ still open / all authenticated |
 
-### Second engineering group added to the engineers rule (2026-08-07)
+### `Engineers_Security` added to the engineers rule (2026-08-07)
 
-`a5f4a1b9-484d-4224-a734-e402e2a716fe` was added as an **OR** peer of `NX_TC_Security`
-on rule `...769`, so its members get **everything** the engineers group has:
+`Engineers_Security` (`40331db6-1610-44dc-8d62-7d570d834276`) is an **OR** peer of
+`NX_TC_Security` on rule `...769`, so its members get **everything** the engineers group has:
 `gc-teamcenter`, `gc-license-servers`, `gc-jz-lic`, `gc-fsxtank0-smb`, `gc-teamworkcloud`.
 
-One rule change was sufficient because `NX_TC_Security` is referenced by **exactly one**
-rule — verified across the whole ACCESS_POLICY set before editing. Structure is unchanged
-otherwise: rule operator stays `AND` (app-group condition AND identity condition), and the
-two groups are `OR` peers *inside* the identity condition, matching the shape already used
-by `Allow lgb-jzusers-zpa-segment-grp` (`...801`).
+One rule change was sufficient because `NX_TC_Security` is referenced by **exactly one** rule
+— verified across the whole ACCESS_POLICY set. Structure is unchanged: rule operator stays
+`AND` (app-group AND identity), with the two groups `OR` peers *inside* the identity
+condition, matching `Allow lgb-jzusers-zpa-segment-grp` (`...801`).
 
-Its Entra display name is **`Engineering`** (confirmed by the user 2026-08-07). It is outside
-SCIM scope, so the name lives in `FALLBACK_GROUP_NAMES` in `scripts/zpa-access-matrix.py`
-rather than being read from the API.
+#### Why it replaced `Engineering` (`a5f4a1b9`) — a group that could never have matched
 
-Beyond membership, members need only a ZCC **Logout → Login** to pick up a fresh assertion.
-No app assignment is required for the group to reach the claim — the app's
-`groupMembershipClaims` is `SecurityGroup` (confirmed 2026-08-07, see below), so membership
-in any security group is enough.
+`a5f4a1b9` was added first, then **removed the same day**. It is an **M365 (Unified)** group,
+and the ZPA app's `groupMembershipClaims` is **`SecurityGroup`** — which emits security groups
+only. An M365 group never appears in the assertion, so that operand was **permanently
+unmatchable**: it looked correct in both Entra and ZPA and would have granted nothing, forever.
+
+`Engineers_Security` is a purpose-built **security** group populated with the members of the
+engineering M365 groups, which is what makes it work under the current claim scope. Chosen
+over the alternatives on blast radius: no Attributes & Claims change, no app-assignment
+sequence, and no widening of who can log into ZPA. See
+[entra-appgroup-migration.md](entra-appgroup-migration.md) for the option comparison and for
+the `ApplicationGroup` migration, which remains worth doing on its own merits (it eliminates
+the >150-group overage) but was **not** needed for this.
+
+**Lesson worth generalising:** before gating on a group, confirm it is `securityEnabled` and
+not `groupTypes: ["Unified"]`. A wrong-type operand fails silently and looks like a working
+config. Mail-enabled *security* groups are fine; pure M365 and distribution groups are not.
+
+Members need only a ZCC **Logout → Login** — no app assignment is required, since the claim
+scope is `SecurityGroup`.
 
 ### Entra group inventory (Object IDs, confirmed 2026-07-29)
 
@@ -249,7 +261,8 @@ in any security group is enough.
 | `zpa-lgb-admin` | `96e38cc3-e263-4edc-b99f-d26245bd9577` | Security | lgb admin |
 | `NX_TC_Security` | `043c783a-9c23-4aac-8ddb-daf1a16a7d9b` | Security | **Engineers — this is the one rule `...769` gates on** |
 | `NX/TC Users` | `3bc59318-ad5a-473a-8fa0-e6e4fb81ab9e` | **Distribution** | Same members as `NX_TC_Security`. ⚠️ **Never gate on this** — see below |
-| `Engineering` | `a5f4a1b9-484d-4224-a734-e402e2a716fe` | Security | Added to rule `...769` as an OR peer of `NX_TC_Security` 2026-08-07; may carry the same membership |
+| `Engineers_Security` | `40331db6-1610-44dc-8d62-7d570d834276` | Security | **On rule `...769`** as an OR peer of `NX_TC_Security`. Purpose-built security group holding the members of the engineering **M365** groups |
+| ~~`Engineering`~~ | `a5f4a1b9-484d-4224-a734-e402e2a716fe` | M365 | ⚠️ **Superseded, referenced by nothing.** Briefly on rule `...769` (2026-08-07) before being replaced — see below |
 
 ⚠️ **Two NX/TC groups exist — the rule uses the security one, which is correct.**
 `NX/TC Users` (`3bc59318`) is a **distribution** group holding the same members as
