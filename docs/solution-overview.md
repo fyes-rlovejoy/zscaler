@@ -47,7 +47,7 @@ Segment groups map to user groups; access rules are gated to Entra groups via th
 | Segment group (ID) | Apps | Entra group (gating) |
 |--------------------|------|----------------------|
 | `gc-admin` (`...762`) | RDP/SSH to all gc servers (by-IP CIDR + by-name `*.gc:22,3389`), `utility-win0:3389` | `zpa-gc-admin` (`a1fac989-…`) |
-| `gc-engineers` (`...763`) | `gc-teamcenter` (80/443/3000/4544/8080), `gc-license-servers` (all ports), `gc-fsxtank0-smb` (445) | `NX_TC_Security` (`043c783a-…`) |
+| `gc-engineers` (`...763`) | `gc-teamcenter` (80/443/3000/4544/8080), `gc-license-servers` (all ports), `gc-jz-lic` (all ports, static server group), `gc-fsxtank0-smb` (445), `gc-teamworkcloud` (3579/8111/8443/10002) | `NX_TC_Security` (`043c783a-…`) **OR** `a5f4a1b9-…` |
 | `jz-all-users` (`...764`) | `gc-ad-services` (gc Kerberos/LDAP/DC-locator for all), `utility-win0` moved out to admin | open / all authenticated |
 | `lgb-zpa` (`...751`) / `lgb-admin` (`...758`) | corp AD/DFS/SMB (users); `lgb-pve0`, DC/DFS RDP (admins) | `zpa-lgb-admin` (`96e38cc3-…`) |
 | aws-lz | `172.17.0.0/16` by subnet | (existing) |

@@ -197,13 +197,34 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 
 | Rule (segment group) | Entra group (Object ID) | Status |
 |----------------------|-------------------------|--------|
-| engineers (`gc-engineers-zpa-segment-grp`) | `NX_TC_Security` (`043c783a-9c23-4aac-8ddb-daf1a16a7d9b`) | ✅ gated 2026-06-30 |
+| engineers (`gc-engineers-zpa-segment-grp`) | `NX_TC_Security` (`043c783a-9c23-4aac-8ddb-daf1a16a7d9b`) **OR** `a5f4a1b9-484d-4224-a734-e402e2a716fe` (second engineering group, added 2026-08-07) | ✅ gated 2026-06-30, second group added 2026-08-07 |
 | gc-admin (`gc-admin-zpa-segment-grp`) | `zpa-gc-admin` (`a1fac989-d432-41b2-a5a1-155e18b3ad1f`) | ✅ gated 2026-06-30 |
 | lgb-admin (`lgb-admin-zpa-segment-grp`) | `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | ✅ gated 2026-06-30 |
 | lgb DFS (`lgb-dfs-zpa-segment-grp`) | `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` | ⏸ rule built (`...796`) but **inert** — the open rule `...795` still wins. Delete `...795` to enforce, **after** the DFS rollout. |
 | lgb JZ users (`lgb-jzusers-zpa-segment-grp` — homies + help) | `Grp-ZPA-Access-JZUsers` (`7d5ac633-053d-4eb9-b95d-c8843a370a42`) **OR** `zpa-lgb-admin` (`96e38cc3-e263-4edc-b99f-d26245bd9577`) | gated + enforced 2026-08-01 (rule `...801`) — no open rule was ever created for this group |
 | lgb users (`lgb-zpa-segment-grp` — AD only) | — (open / all authenticated) | open by design: AD auth/DNS/DFS referral. `lgb-help-web` moved out to the gated group 2026-08-01 |
 | jz-all-users (`jz-all-users-zpa-segment-grp`) | should be `Grp-ZPA-Access-JZUsers` | ⏳ still open / all authenticated |
+
+### Second engineering group added to the engineers rule (2026-08-07)
+
+`a5f4a1b9-484d-4224-a734-e402e2a716fe` was added as an **OR** peer of `NX_TC_Security`
+on rule `...769`, so its members get **everything** the engineers group has:
+`gc-teamcenter`, `gc-license-servers`, `gc-jz-lic`, `gc-fsxtank0-smb`, `gc-teamworkcloud`.
+
+One rule change was sufficient because `NX_TC_Security` is referenced by **exactly one**
+rule — verified across the whole ACCESS_POLICY set before editing. Structure is unchanged
+otherwise: rule operator stays `AND` (app-group condition AND identity condition), and the
+two groups are `OR` peers *inside* the identity condition, matching the shape already used
+by `Allow lgb-jzusers-zpa-segment-grp` (`...801`).
+
+⚠️ **Display name unknown.** The group's Entra name was not supplied and cannot be read from
+here (no Graph access; it is outside SCIM scope). It appears in
+[access-matrix.md](access-matrix.md) as *"engineering group (display name unconfirmed)"* —
+correct `FALLBACK_GROUP_NAMES` in `scripts/zpa-access-matrix.py` once the real name is known.
+
+Members still need the usual two things beyond membership: the group **assigned to the
+Zscaler ZPA enterprise app** in Entra if the groups claim is scoped to assigned groups, and a
+ZCC **Logout → Login** to pick up a fresh assertion.
 
 ### Entra group inventory (Object IDs, confirmed 2026-07-29)
 
