@@ -419,6 +419,48 @@ CIDR segment); every other gc host works by name via the `*.gc:22,3389` wildcard
 2. **Group gating:** the `jz-all-users` rule is **open (all-auth)** today; restricting it to
    `Grp-ZPA-Access-JZUsers` needs the Object ID added as a `SAML` condition (attr `...728`).
 
+### `jz-lic` — the published name points at the NIC without the license-port ingress (2026-08-07)
+
+**Open. Engineers cannot reach any license port on `jz-lic` by name.**
+
+`jz-lic.gc.jetzero.aero` resolves to **`172.30.1.9`**, which is the *second* NIC on the
+license host `i-02ba8695851cfb74a` (tagged `jzeroserver-m4 (jz-lic)`). The all-TCP+UDP
+connector ingress added 2026-06-30 went to `tc_license_sg`, which is attached to the
+**other** NIC:
+
+| ENI | IP | Security groups | What the connector `/28`s get |
+|---|---|---|---|
+| `eni-02fe6d8f1754cf028` (device 0) | `172.30.1.62` | `Licproxy-allow-internal-sg`, **`tc_license_sg`** | **all TCP+UDP** |
+| `eni-0f92fe2f128771921` (device 1, *"Non-Siemens License NIC 0"*) | **`172.30.1.9`** ← what DNS returns | `Licproxy-allow-internal-sg`, **`tc_prod_sg`** | only TCP 80/443/445/3000/3389/4544/8080 |
+
+`Licproxy-allow-internal-sg` only admits `licproxy-public-sg`, not the connectors, so on the
+`.9` NIC every real license port is refused.
+
+**Not a binding problem.** Verified on the host: the daemons listen on `::` (all
+interfaces) — `5080` lmgrd, `27000` lmadmin, `27100`/`27101` rlm, `30000` cdslmd, plus
+`5053`, `7005`, `8090`, `25734`/`25735`, `28000`, `1101` cameo. The service is live on both
+addresses; only the SG differs.
+
+`tc-glo` (`172.30.1.122`) and `tc-lic` (`172.30.1.60`) are unaffected — their ENIs carry
+`tc_license_sg`.
+
+**Fix — attach `tc_license_sg` to the second ENI.** Preferred over adding license ports to
+`tc_prod_sg` (shared with PRD and utility-win0, which would over-broaden them) and over
+repointing DNS to `.62` (other consumers may expect `.9`). `--groups` replaces the whole
+set, so all three are listed:
+
+```bash
+aws ec2 modify-network-interface-attribute --region us-gov-west-1 \
+  --network-interface-id eni-0f92fe2f128771921 \
+  --groups sg-056b8e8be69abbee4 sg-0cdbe2eabbb0e6418 sg-04d3b86218e6d232d
+#          Licproxy-allow-internal-sg  tc_prod_sg        tc_license_sg (added)
+```
+
+Note this cannot be verified from inside AWS: `tc_license_sg` also allows all traffic from
+`172.30.0.0/16`, so a test from any TC-VPC host succeeds via that rule regardless and proves
+nothing about the connector path. No SSM-managed instance exists inside the connector `/28`s.
+Confirm from a ZCC client instead, or by the ZPA Access Log status.
+
 ### SG changes still needed for map / ctb / Teamwork Cloud (2026-07-29)
 Neither SG below is CloudFormation-managed (no `aws:cloudformation:*` tags), so they are
 edited directly, drift-free — same as `tc_prod_sg`. **These two commands have not been run
