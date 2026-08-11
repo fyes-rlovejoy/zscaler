@@ -37,7 +37,8 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     lgb-pve connectors. Rule ...801 gated to Grp-ZPA-Access-JZUsers. Live.
     Apex + wildcard + IP all on the one segment, all pointing at 10.1.130.60.
     Not a corp. name: the lgb DNS servers hold the records, so by-name works now.
-    Confirm the host allows the connectors on 80/443.
+    2026-08-11: CONFIRMED working end-to-end from a ZCC client. The host does allow the
+    lgb connectors on 80/443 - that open question is closed.
 
 [x] help.corp.jetzero.aero 80 443 - GLPI Service desk ticketing - any JZ user
     -> lgb-help-web (...790), lgb-pve connectors. Live.
@@ -48,6 +49,11 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     ...808, gated to Grp-ZPA-Access-JZUsers OR zpa-lgb-admin OR Grp-ZPA-External-GLPI
     (04147f89-3338-4853-ad8b-7e31bef94447). Split because adding the external group to
     the shared jzusers rule would also have granted lgb-homies-web. Ports unchanged.
+    2026-08-11: CONFIRMED working from a ZCC client AFTER the move, so rule ...808
+    preserved existing JZ-user/admin access - the segment-group move did not drop it.
+    STILL UNVERIFIED: whether Grp-ZPA-External-GLPI itself resolves in the claim. That
+    needs a test by a member of that group who is NOT in JZUsers or zpa-lgb-admin -
+    a success by anyone else proves nothing about the new operand.
 
 [x] map.gc.jetzero.aero 80 443 - MAP application - any JZ user
     -> gc-map-web (...791), jz-all-users-zpa-segment-grp, aws-gc connectors.
