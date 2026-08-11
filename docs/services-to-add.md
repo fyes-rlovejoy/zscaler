@@ -44,6 +44,10 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     2026-08-01: moved from lgb-zpa-segment-grp into lgb-jzusers-zpa-segment-grp
     (...799), so it is now gated to Grp-ZPA-Access-JZUsers instead of open to all
     authenticated users. Non-members lose access - see app-segments.md.
+    2026-08-11: moved again into its OWN lgb-glpi-zpa-segment-grp (...807) with rule
+    ...808, gated to Grp-ZPA-Access-JZUsers OR zpa-lgb-admin OR Grp-ZPA-External-GLPI
+    (04147f89-3338-4853-ad8b-7e31bef94447). Split because adding the external group to
+    the shared jzusers rule would also have granted lgb-homies-web. Ports unchanged.
 
 [x] map.gc.jetzero.aero 80 443 - MAP application - any JZ user
     -> gc-map-web (...791), jz-all-users-zpa-segment-grp, aws-gc connectors.

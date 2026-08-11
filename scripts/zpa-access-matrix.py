@@ -48,6 +48,7 @@ ENTRA_VERIFIED_NAMES = {
     "96e38cc3-e263-4edc-b99f-d26245bd9577": "zpa-lgb-admin",
     "043c783a-9c23-4aac-8ddb-daf1a16a7d9b": "NX_TC_Security",
     "40331db6-1610-44dc-8d62-7d570d834276": "Engineers_Security",
+    "04147f89-3338-4853-ad8b-7e31bef94447": "Grp-ZPA-External-GLPI",
     # Superseded 2026-08-07 by Engineers_Security. Kept only so the ID is greppable:
     # it is no longer referenced by any rule. M365/Unified groups are not emitted under
     # groupMembershipClaims=SecurityGroup, so gating on it could never have matched.

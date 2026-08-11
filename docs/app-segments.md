@@ -54,16 +54,52 @@ group was created for these apps.
 | Server group | `lgb-zpa-server-grp` | `72058199628316752` | `dynamicDiscovery=true`, bound to `lgb-pve-zpa-app-con-grp` (`72058199628316729`) |
 | App segment | `lgb-pve0` | `72058199628316753` | `10.1.2.20` **and** `lgb-pve0.corp.jetzero.aero`, TCP 22/80/443 (user) |
 | App segment | `lgb-ad-services` | `72058199628316755` | `corp.jetzero.aero` + `lgb-dc1.corp.jetzero.aero` — AD essential-6: TCP 53/88/135/389/445/464, UDP 53/88/389/464 |
-| App segment | `lgb-help-web` | `72058199628316790` | `help.corp.jetzero.aero` TCP **80/443** — GLPI service desk. **Moved to `lgb-jzusers-zpa-segment-grp` 2026-08-01**, so it is now gated to `Grp-ZPA-Access-JZUsers` |
+| App segment | `lgb-help-web` | `72058199628316790` | `help.corp.jetzero.aero` TCP **80/443** — GLPI service desk. Moved to `lgb-jzusers-zpa-segment-grp` 2026-08-01, then to its **own** `lgb-glpi-zpa-segment-grp` 2026-08-11 (see below) |
+| Segment group | `lgb-glpi-zpa-segment-grp` | `72058199628316807` | **GLPI only.** Split from the jzusers group 2026-08-11 so external service-desk users do not also get `lgb-homies-web` |
+| Access rule | `Allow lgb-glpi-zpa-segment-grp` | `72058199628316808` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `zpa-lgb-admin` **OR** `Grp-ZPA-External-GLPI` |
 | Segment group | `lgb-dfs-zpa-segment-grp` | `72058199628316794` | DFS/SMB split out of the user group 2026-07-29 so it can be gated separately |
 | App segment | `lgb-corp-smb` | `72058199628316756` | **`*.corp.jetzero.aero`** TCP **445** — SMB to any corp file server (DFS targets) |
 | App segment | `lgb-dfs1-smb` | `72058199628316761` | exact `lgb-dfs1.corp.jetzero.aero` TCP **445** — DFS namespace server (un-shadows the wildcard) |
 | Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users — now covers **`lgb-ad-services` only** (see the group move below) |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp` | `72058199628316795` | ALLOW **open** — deliberately all-auth during the DFS rollout |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
-| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01). Holds `lgb-homies-web` + `lgb-help-web` |
+| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01). Now holds **`lgb-homies-web` only** (GLPI moved out 2026-08-11) |
 | App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `*.homies.jetzero.aero` + `10.1.130.60` TCP **80/443** — resolved by the lgb DNS servers (not a `corp.` name) |
 | Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `zpa-lgb-admin` — **enforced, not staged** |
+
+### GLPI split into its own segment group for external users (2026-08-11)
+
+`Grp-ZPA-External-GLPI` (`04147f89-3338-4853-ad8b-7e31bef94447`) needs GLPI —
+`help.corp.jetzero.aero`, TCP 80/443, unchanged ports — and **nothing else**.
+
+Adding it as an operand on the existing rule `...801` would have been one edit, but that rule
+covers the whole `lgb-jzusers-zpa-segment-grp`, which also held **`lgb-homies-web`**. External
+service-desk users would silently have gained `homies.jetzero.aero` too. **An app segment
+belongs to exactly one segment group**, so scoping GLPI differently from homies requires a
+separate group — the same reason the DFS apps were split out in July.
+
+What was done, in this order so GLPI was never left without a matching rule:
+
+1. Segment group `lgb-glpi-zpa-segment-grp` (`...807`) created.
+2. Rule `Allow lgb-glpi-zpa-segment-grp` (`...808`, order 11) created on it, gated to
+   `Grp-ZPA-Access-JZUsers` **OR** `zpa-lgb-admin` **OR** `Grp-ZPA-External-GLPI`.
+3. `lgb-help-web` (`...790`) moved from `...799` into `...807`. Ports, domains and server
+   group untouched.
+
+Existing access is preserved exactly: JZ users and lgb admins reach GLPI as before, and
+`lgb-homies-web` remains in `...799` under rule `...801` with its gating unchanged.
+`zpa-lgb-admin` is OR'd in explicitly per the no-inheritance convention — admins do not
+inherit user access.
+
+⚠️ **Two things to confirm outside ZPA for the external users:**
+- **The group must be a security group.** Under `groupMembershipClaims: SecurityGroup` an M365
+  or distribution group is never emitted and this rule would never match — the same trap that
+  cost a same-day revert on rule `...769`. Verify `securityEnabled: true` and not
+  `groupTypes: ["Unified"]`.
+- **They must be able to log into ZPA at all.** If the enterprise app requires assignment,
+  external users additionally need app assignment — that is what `Grp-ZPA-Access-ExternalUsers`
+  (`90378717-…`) exists for. Membership in `Grp-ZPA-External-GLPI` grants the *service*, not
+  the ability to authenticate.
 
 ### FSx ONTAP SMB (`gc-fsxtank0-smb`) — resolved: it was group membership, not the network
 `net use \\fsxtank0.gc.jetzero.aero\pub0` failed for an engineer with **error 64**
