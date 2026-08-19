@@ -490,14 +490,29 @@ All eight ports confirmed open from `utility-win0` (`172.30.1.134`, same subnet)
 2026-08-19, and DNS resolves correctly: `cadenas.gc.jetzero.aero -> 172.30.1.98`. No
 split-horizon problem here, unlike Teamwork Cloud.
 
-**AWS firewall change applied (2026-08-19).** `tc_prod_sg` (`sg-0cdbe2eabbb0e6418`)
-already allowed the connector `/28`s on 80/443/445/3000/3389/4544/8080 from the
-2026-06-30 restructure, but **not** the two CADENAS-specific ranges. Added:
+**AWS firewall change applied (2026-08-19) — via the reusable SG, not by widening
+`tc_prod_sg`.** `tc_prod_sg` (`sg-0cdbe2eabbb0e6418`) already allowed the connector
+`/28`s on 80/443/445/3000/3389/4544/8080 from the 2026-06-30 restructure, but **not**
+2004 or 9020-9023. CADENAS is therefore the **first consumer of
+`zpa-connector-access-tc`** (`sg-0e5f07e276529a6b6`, stack `zpa-target-access-tc`,
+deployed 2026-08-19 — see the section below):
 
-| Rule ID | Port | Sources |
-|---------|------|---------|
-| `sgr-039bacfccaddb1e14` / `sgr-05019affd999644c1` | TCP 2004 | `172.32.10.192/28`, `172.32.10.208/28` |
-| `sgr-086f96b309a6c973d` / `sgr-0b1dcb2edd85e7aa0` | TCP 9020-9023 | `172.32.10.192/28`, `172.32.10.208/28` |
+```
+eni-05975176a5afe1442  ->  tc_prod_sg  +  zpa-connector-access-tc
+```
+
+The SG allows all TCP+UDP from both connector `/28`s, so every CADENAS port is
+reachable from the connectors and **only** the ports on segment `...809` are actually
+exposed — ZPA policy is the control, which is the whole point of the pattern.
+
+Four rules were briefly added to `tc_prod_sg` (TCP 2004 and 9020-9023 from both `/28`s)
+and then **revoked** once the reusable SG was attached; `tc_prod_sg` is back to exactly
+its 2026-06-30 state. Widening it would have opened those ports from the connectors to
+*every* host on that SG (PRD, utility-win0, …) rather than just CADENAS.
+
+Path verified at every layer below ZPA: CADENAS shares `subnet-0853e3c664a6f4ef5` with
+`utility-win0` (a target already working end-to-end over ZPA), and that subnet's NACL is
+allow-all inbound.
 
 Note the scan from `utility-win0` is **not** a faithful proxy for the connector path
 on this host: `tc_prod_sg` has an all-protocols allow for `172.30.1.0/24`, so
@@ -509,18 +524,30 @@ Adding `172.30.1.98` would make this an exact-IP segment and shadow
 `gc-admin-rdp-ssh` (`...765`, `172.30.0.0/16` on 22/3389), removing admin
 RDP-by-IP to the host. Name-only avoids that.
 
-**By-name RDP for gc-admins is now shadowed for this host** (the accepted trade,
-identical to prd/sandbox/tc-lic/portal/map/ctb): the exact `cadenas.gc.jetzero.aero`
-segment is more specific than `gc-admin-rdp-ssh-byname` (`...770`, `*.gc:22,3389`),
-and 3389 is **not** on the CADENAS segment, so admins must RDP **by IP**
-(`172.30.1.98`) via `...765`. 3389 was deliberately left off — engineers were asked
-for the application ports, not interactive desktop access.
+**Admin RDP/SSH by name is preserved via a second segment on the same FQDN**
+(`gc-cadenas-admin-rdp`, `...810`, added 2026-08-19). The exact `gc-cadenas` segment
+(`...809`) is more specific than `gc-admin-rdp-ssh-byname` (`...770`, `*.gc:22,3389`),
+so once it existed the wildcard stopped applying to this name — ZPA does **not**
+backfill 22/3389 onto an FQDN that already has an exact segment. Rather than send
+admins to the IP, a second exact segment carries the disjoint admin ports:
 
-**Widening `tc_prod_sg` was the trade-off taken.** 2004 and 9020-9023 are now open
-from the connectors to *every* host on `tc_prod_sg` (PRD, utility-win0, …), not just
-CADENAS. Nothing publishes those ports for the other hosts, so ZPA policy still
-gates reachability — but the cleaner fix is the reusable `zpa-connector-access-tc`
-SG (see below), which is written and validated but **not deployed**.
+| Segment | Ports | Segment group | Gated to |
+|---|---|---|---|
+| `gc-cadenas` (`...809`) | 80, 443, 445, 2004, 9020-9023 | `gc-engineers-...` (`...763`) | `NX_TC_Security` OR `Engineers_Security` |
+| `gc-cadenas-admin-rdp` (`...810`) | 22, 3389 | `gc-admin-...` (`...762`) | `zpa-gc-admin` (rule `...768`) |
+
+ZPA permits two segments on one FQDN while their port ranges are disjoint, and each
+is gated by its own rule — so engineers get the app ports, admins get RDP/SSH by
+name, and neither inherits the other. This is the **`lgb-dfs1` pattern** applied
+deliberately (`LGB-DFS1-RDP` 3389 for admins + `lgb-dfs1-smb` 445 for users, two
+exact segments on the one host). Admin-by-IP via `gc-admin-rdp-ssh` (`...765`) still
+works too; this just restores by-name convenience.
+
+Note admins do **not** automatically get the engineer app ports — ZPA rules do not
+inherit. A `zpa-gc-admin` who is not also in an engineer group reaches 22/3389 only.
+If admins should have the true superset (app ports + RDP), add `zpa-gc-admin` as a
+third operand on the engineers rule `...769`; that was left as an explicit decision,
+not assumed.
 
 ### `gc-teamworkcloud` — split-horizon DNS is required (not yet done)
 Ports verified listening on `jetzeroteamworkcloud` (`172.30.1.228`): **3579** (MagicDraw/CATIA
@@ -683,6 +710,18 @@ nothing about the connector path, and no SSM-managed instance sits inside the co
 read the ZPA Access Log status.
 
 ### `zpa-connector-access` — the reusable target-side SG (2026-08-07)
+
+> **Deployed 2026-08-19 for the TC VPC:** stack `zpa-target-access-tc`,
+> SG **`sg-0e5f07e276529a6b6`** (`zpa-connector-access-tc`). First and so far only
+> consumer: **CADENAS** (`eni-05975176a5afe1442`). `zpa-target-access-general` is
+> still **not deployed**.
+>
+> Retrofit candidates, each an open "published but no traffic" item that this SG
+> closes without touching a shared per-host SG: `map-web` (`sg-065bd1a89fe5e0e79`,
+> general-vpc — needs the *general* stack), Teamwork Cloud (`twc-sg`
+> `sg-02d7a6ab4683e7c96`, TC VPC — can use the SG that now exists), and `jz-lic`,
+> whose static-server-group workaround (`...806`/`...805`/`...804`) can be retired
+> once `eni-0f92fe2f128771921` carries this SG.
 
 Every "published but no traffic" bug so far has the same shape: the app segment is right and
 the target's security group does not admit the connector `/28`s. It has cost us `map-web`,

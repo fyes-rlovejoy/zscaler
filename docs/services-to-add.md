@@ -85,10 +85,14 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     2004 cnsmaster license server, 9020-9023 pappserver PARTapplicationServer.
     All eight ports verified listening from utility-win0 2026-08-19; DNS resolves
     cadenas.gc.jetzero.aero -> 172.30.1.98 (no split-horizon issue).
-    SG change APPLIED 2026-08-19: tc_prod_sg (sg-0cdbe2eabbb0e6418) gained TCP 2004
-    and TCP 9020-9023 from both connector /28s. The other ports were already open
-    from the 2026-06-30 restructure.
+    SG APPLIED 2026-08-19 via the reusable SG, not by widening a shared one:
+    CADENAS is the first consumer of zpa-connector-access-tc (sg-0e5f07e276529a6b6,
+    stack zpa-target-access-tc, deployed 2026-08-19) - attached to eni-05975176a5afe1442
+    alongside tc_prod_sg. Four temp rules were briefly added to tc_prod_sg (2004,
+    9020-9023) then revoked, so tc_prod_sg is back to its 2026-06-30 state.
     Published by FQDN only - an exact-IP entry would shadow gc-admin-rdp-ssh (...765)
-    and kill admin RDP-by-IP. Consequence: gc-admin RDP BY NAME to this host is now
-    shadowed (3389 is not on the cadenas segment); admins use the IP.
+    and kill admin RDP-by-IP. Admin RDP/SSH BY NAME is preserved by a second exact
+    segment on the same FQDN: gc-cadenas-admin-rdp (...810, TCP 22+3389) in
+    gc-admin-zpa-segment-grp, gated to zpa-gc-admin. Disjoint ports, so both segments
+    coexist (the lgb-dfs1 pattern).
     UNVERIFIED: no end-to-end test from a ZCC client yet.
