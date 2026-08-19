@@ -410,6 +410,7 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | | | `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` (FSx ONTAP SVM SMB LIF `172.30.1.193`) | TCP 445 | (same rule) |
 | | | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579, 8111, 8443, 10002 | (same rule) |
 | | | `gc-cadenas` (`...809`) | `cadenas.gc.jetzero.aero` → `CADENAS` `172.30.1.98` (TC VPC) | TCP 80, 443, 445, 2004, 9020-9023 | (same rule) |
+| | | `gc-capital-essentials` (`...811`) | `capital-essentials.gc.jetzero.aero` + `172.30.1.45` (`CapitalManagerEssentials`, TC VPC) | TCP 135, 49152-65535 (**RPC/DCOM, experimental**) | (same rule) |
 | `jz-all-users-zpa-segment-grp` | `...764` | `gc-ad-services` (`...773`) | `gc.jetzero.aero` + `*.gc.jetzero.aero` — gc AD/DC (Kerberos/LDAP/locator) | TCP 53/88/135/389/464, UDP 53/88/389/464 | `Allow jz-all-users-...` (`...771`) |
 | | | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` → `map-web` `172.32.8.67` | TCP 80, 443 | (same rule) |
 | | | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` → internal ALB `ctb-frontend-private` (`172.32.10.27/.56`) | TCP 80, 443 | (same rule) |
@@ -548,6 +549,63 @@ inherit. A `zpa-gc-admin` who is not also in an engineer group reaches 22/3389 o
 If admins should have the true superset (app ports + RDP), add `zpa-gc-admin` as a
 third operand on the engineers rule `...769`; that was left as an explicit decision,
 not assumed.
+
+### `gc-capital-essentials` — Siemens Capital over RPC/DCOM (experimental, 2026-08-19)
+`capital-essentials.gc.jetzero.aero` → **`172.30.1.45`**, the instance tagged
+`capital-essentials` (`i-0b95ed19f78aefa2a`, Windows Server 2022, TC VPC). Published
+into `gc-engineers-zpa-segment-grp` (`...763`) so it inherits rule `...769` —
+**`NX_TC_Security` OR `Engineers_Security`**. Users run a thick Capital client; they
+do **not** RDP the host.
+
+**Why the ports look the way they do.** A direct listener enumeration on the box
+(`Get-NetTCPConnection -State Listen`, 2026-08-19) showed the `CapitalManagerEssentials`
+service binding **only dynamic RPC ports** — `49901` and `49907` at the time, in the
+ephemeral `49152-65535` range — reached via the **RPC endpoint mapper on TCP 135**.
+There is **no** fixed FlexLM/web/DB port (1717/27000/28000/29000, 80/443/8080, 1433/1521
+all confirmed closed). The dynamic ports change whenever the service restarts.
+
+Published therefore as **TCP 135 + 49152-65535, on both the FQDN and the IP**:
+
+| | |
+|---|---|
+| Segment | `gc-capital-essentials` (`...811`) |
+| Targets | `capital-essentials.gc.jetzero.aero` **and** `172.30.1.45` |
+| Ports | TCP 135 (endpoint mapper) + 49152-65535 (dynamic range) |
+| SG path | reusable `zpa-connector-access-tc` (`sg-0e5f07e276529a6b6`) attached to `eni-0de5a5c285fcc342b` alongside `tc_prod_sg` |
+
+**Both name and IP are published on purpose.** RPC is a two-hop protocol: the client
+asks the endpoint mapper (135) where the service is, gets a *binding*, then opens a
+**second** connection to the dynamic port. That binding may name the server by **IP**,
+so the second hop must match a segment whether it arrives by name or by `172.30.1.45`.
+FQDN-only would risk the classic half-failure — mapper lookup succeeds, data connection
+matches nothing, session hangs.
+
+**Known ways this can still half-work** (all inherent to RPC/DCOM over a zero-trust
+proxy, not fixable by port config):
+- **DCOM callbacks.** If the Capital server initiates connections *back* to the client,
+  that direction cannot cross ZPA (clients are outbound-only). This is the most likely
+  residual failure.
+- **Binding to a name we don't publish** (NetBIOS short name, a different interface IP).
+  Mitigated by publishing both name and IP, but a hard-coded third identity would miss.
+- **Port drift beyond the range** — covered, since 49152-65535 is the whole Windows
+  ephemeral range.
+
+**The clean alternative if it half-works:** pin Capital's RPC to a fixed TCP port
+(Windows RPC port restriction via `HKLM\SOFTWARE\Microsoft\Rpc\Internet`, or a
+Capital-side setting) and republish that single port. That removes the 135 indirection
+and the wide range entirely. Hand this to whoever owns the Capital server if the test
+below fails.
+
+**Shadowing consequence (accepted).** The exact-IP entry `172.30.1.45` is more specific
+than `gc-admin-rdp-ssh` (`...765`, `172.30.0.0/16` on 22/3389), so admin RDP/SSH **by
+IP** to this host is now shadowed — and admin-by-name (`...770`) is shadowed by the
+exact FQDN. Both are moot today (nobody RDPs Capital). If admin access is ever needed,
+add a `gc-capital-admin-rdp` segment on the pattern used for CADENAS (`...810`).
+
+**Not yet verified end-to-end** — this is a live experiment. Confirm from a ZCC client
+in an engineer group by launching the Capital client against the server, and read the
+ZPA Access Log: a 135 hit followed by a successful dynamic-port session = working; a 135
+hit with no follow-on session, or a follow-on that resets = the half-work case above.
 
 ### `gc-teamworkcloud` — split-horizon DNS is required (not yet done)
 Ports verified listening on `jetzeroteamworkcloud` (`172.30.1.228`): **3579** (MagicDraw/CATIA

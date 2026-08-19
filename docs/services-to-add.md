@@ -2,6 +2,7 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
 2026-08-01: homies added (below).
 2026-08-06: portal + ctb-dev added (below).
 2026-08-19: cadenas added (below).
+2026-08-19: capital-essentials added (below, EXPERIMENTAL RPC).
 
 [x] internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com 80
     - CTB dev frontend, asked for as /parts-management - any JZ user
@@ -96,3 +97,17 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     gc-admin-zpa-segment-grp, gated to zpa-gc-admin. Disjoint ports, so both segments
     coexist (the lgb-dfs1 pattern).
     UNVERIFIED: no end-to-end test from a ZCC client yet.
+
+[~] capital-essentials.gc.jetzero.aero / 172.30.1.45 135 + 49152-65535 - Siemens
+    Capital Essentials - engineering users only - EXPERIMENTAL (RPC/DCOM)
+    -> gc-capital-essentials (...811), gc-engineers-zpa-segment-grp, aws-gc connectors.
+    Inherits rule ...769 (NX_TC_Security OR Engineers_Security).
+    Host runs CapitalManagerEssentials, which binds ONLY dynamic RPC ports (observed
+    49901/49907) brokered by the endpoint mapper on 135 - no fixed FlexLM/web/DB port
+    listens (enumerated live 2026-08-19). Published as 135 + full ephemeral range on
+    BOTH the FQDN and the IP so the mapper redirect matches either way.
+    SG via reusable zpa-connector-access-tc (sg-0e5f07e276529a6b6) attached to
+    eni-0de5a5c285fcc342b. Exact-IP entry shadows admin RDP-by-IP to .45 (unused).
+    STATUS: awaiting an end-to-end test by an engineer running the Capital thick
+    client over ZCC. May half-work if Capital uses DCOM callbacks (ZPA can't carry
+    server->client). Clean fallback: pin Capital RPC to a fixed port, republish that.
