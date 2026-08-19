@@ -409,6 +409,7 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | | | `gc-teamcenter` (`...767`) | `prd` / `sandbox` / `dev1` / `acp`.gc.jetzero.aero | TCP 80, 443, 3000, 4544, 8080 | (same rule) |
 | | | `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` (FSx ONTAP SVM SMB LIF `172.30.1.193`) | TCP 445 | (same rule) |
 | | | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579, 8111, 8443, 10002 | (same rule) |
+| | | `gc-cadenas` (`...809`) | `cadenas.gc.jetzero.aero` → `CADENAS` `172.30.1.98` (TC VPC) | TCP 80, 443, 445, 2004, 9020-9023 | (same rule) |
 | `jz-all-users-zpa-segment-grp` | `...764` | `gc-ad-services` (`...773`) | `gc.jetzero.aero` + `*.gc.jetzero.aero` — gc AD/DC (Kerberos/LDAP/locator) | TCP 53/88/135/389/464, UDP 53/88/389/464 | `Allow jz-all-users-...` (`...771`) |
 | | | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` → `map-web` `172.32.8.67` | TCP 80, 443 | (same rule) |
 | | | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` → internal ALB `ctb-frontend-private` (`172.32.10.27/.56`) | TCP 80, 443 | (same rule) |
@@ -470,6 +471,56 @@ avoids that. See the most-specific-match note below for the by-name consequence.
 `ctb-frontend-private` ALB has a single **HTTP :80** listener. 443 is published on
 both segments anyway so nothing needs re-publishing when TLS is added — until then
 443 just gets connection-refused.
+
+### `gc-cadenas` — CADENAS PARTsolutions (2026-08-19)
+`cadenas.gc.jetzero.aero` → **`172.30.1.98`**, the instance tagged **`CADENAS`**
+(`i-08824a28abf3a0b36`, r5.xlarge, Windows + SQL Server Standard, TC VPC,
+`subnet-0853e3c664a6f4ef5`, `tc_prod_sg`). Published into
+`gc-engineers-zpa-segment-grp` (`...763`), so it inherits rule `...769` —
+**`NX_TC_Security` OR `Engineers_Security`**. No new rule was needed.
+
+| Port | Process | What it is | Verified listening |
+|------|---------|------------|--------------------|
+| 80, 443 | System (`http.sys`) | Web frontend / IIS | yes |
+| 445 | System | SMB — the `CADENAS_DATA` share | yes |
+| 2004 | `cnsmaster` | CADENAS license server | yes |
+| 9020-9023 | `pappserver` | PARTapplicationServer | yes |
+
+All eight ports confirmed open from `utility-win0` (`172.30.1.134`, same subnet) on
+2026-08-19, and DNS resolves correctly: `cadenas.gc.jetzero.aero -> 172.30.1.98`. No
+split-horizon problem here, unlike Teamwork Cloud.
+
+**AWS firewall change applied (2026-08-19).** `tc_prod_sg` (`sg-0cdbe2eabbb0e6418`)
+already allowed the connector `/28`s on 80/443/445/3000/3389/4544/8080 from the
+2026-06-30 restructure, but **not** the two CADENAS-specific ranges. Added:
+
+| Rule ID | Port | Sources |
+|---------|------|---------|
+| `sgr-039bacfccaddb1e14` / `sgr-05019affd999644c1` | TCP 2004 | `172.32.10.192/28`, `172.32.10.208/28` |
+| `sgr-086f96b309a6c973d` / `sgr-0b1dcb2edd85e7aa0` | TCP 9020-9023 | `172.32.10.192/28`, `172.32.10.208/28` |
+
+Note the scan from `utility-win0` is **not** a faithful proxy for the connector path
+on this host: `tc_prod_sg` has an all-protocols allow for `172.30.1.0/24`, so
+utility-win0 reaches every port regardless. It proves the services listen; it says
+nothing about connector reachability. That had to be read off the SG itself.
+
+**Published by FQDN only, deliberately** — same reasoning as `portal` and `map`.
+Adding `172.30.1.98` would make this an exact-IP segment and shadow
+`gc-admin-rdp-ssh` (`...765`, `172.30.0.0/16` on 22/3389), removing admin
+RDP-by-IP to the host. Name-only avoids that.
+
+**By-name RDP for gc-admins is now shadowed for this host** (the accepted trade,
+identical to prd/sandbox/tc-lic/portal/map/ctb): the exact `cadenas.gc.jetzero.aero`
+segment is more specific than `gc-admin-rdp-ssh-byname` (`...770`, `*.gc:22,3389`),
+and 3389 is **not** on the CADENAS segment, so admins must RDP **by IP**
+(`172.30.1.98`) via `...765`. 3389 was deliberately left off — engineers were asked
+for the application ports, not interactive desktop access.
+
+**Widening `tc_prod_sg` was the trade-off taken.** 2004 and 9020-9023 are now open
+from the connectors to *every* host on `tc_prod_sg` (PRD, utility-win0, …), not just
+CADENAS. Nothing publishes those ports for the other hosts, so ZPA policy still
+gates reachability — but the cleaner fix is the reusable `zpa-connector-access-tc`
+SG (see below), which is written and validated but **not deployed**.
 
 ### `gc-teamworkcloud` — split-horizon DNS is required (not yet done)
 Ports verified listening on `jetzeroteamworkcloud` (`172.30.1.228`): **3579** (MagicDraw/CATIA

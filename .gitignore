@@ -20,3 +20,5 @@ packaged-*.yaml
 # Local CFN output
 cfn-output-*.json
 .claude/
+__pycache__/
+*.pyc

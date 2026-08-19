@@ -1,6 +1,7 @@
 Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for IDs.
 2026-08-01: homies added (below).
 2026-08-06: portal + ctb-dev added (below).
+2026-08-19: cadenas added (below).
 
 [x] internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com 80
     - CTB dev frontend, asked for as /parts-management - any JZ user
@@ -74,3 +75,20 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     proxy), not the TWC server. Needs a Route 53 private hosted zone in general-vpc
     -> A 172.30.1.228, otherwise by-name traffic hairpins out the NAT gateway.
     (Cert only covers the .aero name, so the name has to work — the IP is a stopgap.)
+
+[x] cadenas.gc.jetzero.aero / 172.30.1.98 80 443 445 2004 9020-9023 - CADENAS
+    PARTsolutions - engineering users only
+    -> gc-cadenas (...809), gc-engineers-zpa-segment-grp, aws-gc connectors. Live.
+    Inherits rule ...769 (NX_TC_Security OR Engineers_Security) - no new rule needed.
+    Host is the instance tagged CADENAS (i-08824a28abf3a0b36, Windows + SQL Server
+    Standard, TC VPC, tc_prod_sg). 80/443 IIS (http.sys), 445 SMB CADENAS_DATA share,
+    2004 cnsmaster license server, 9020-9023 pappserver PARTapplicationServer.
+    All eight ports verified listening from utility-win0 2026-08-19; DNS resolves
+    cadenas.gc.jetzero.aero -> 172.30.1.98 (no split-horizon issue).
+    SG change APPLIED 2026-08-19: tc_prod_sg (sg-0cdbe2eabbb0e6418) gained TCP 2004
+    and TCP 9020-9023 from both connector /28s. The other ports were already open
+    from the 2026-06-30 restructure.
+    Published by FQDN only - an exact-IP entry would shadow gc-admin-rdp-ssh (...765)
+    and kill admin RDP-by-IP. Consequence: gc-admin RDP BY NAME to this host is now
+    shadowed (3389 is not on the cadenas segment); admins use the IP.
+    UNVERIFIED: no end-to-end test from a ZCC client yet.
