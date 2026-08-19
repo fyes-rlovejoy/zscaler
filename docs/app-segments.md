@@ -878,10 +878,15 @@ email/UPN so it survives a rename.
 |---|---|---|
 | Segment group | `lgb-henderson-rdp-zpa-segment-grp` | `...812` — holds LGB hosts Chris may RDP |
 | App segment | `lgb-henderson-10-1-10-181-rdp` | `...813` — `10.1.10.181` TCP **3389**, `lgb-zpa-server-grp` (`...752`), lgb-pve connectors |
-| Access rule | `Allow lgb-henderson-rdp` | `...814` (order 12) — `APP_GROUP=...812` **AND** `SAML objectidentifier = 9bab39e6…` |
+| Access rule | `Allow lgb-henderson-rdp` | `...814` (order 12) — `APP_GROUP=...812` **AND** (`SAML objectidentifier = 9bab39e6…` **OR** `zpa-lgb-admin` group) |
 
 Published **by IP** — only an IP was supplied, and IP-only means no DNS dependency
 and no most-specific-match shadowing to reason about.
+
+**`zpa-lgb-admin` added to the identity condition (2026-08-19)** so lgb admins can
+test the path themselves — OR'd alongside Chris, not a separate rule. A successful
+RDP by an admin therefore proves the *network path* (connectors -> host -> 3389) but
+**not** that Chris's per-user operand resolves; only Chris connecting proves that.
 
 **Preconditions / unverified (all outside what the ZPA config API can show):**
 - **Chris must be assigned to the ZPA enterprise app in Entra** or he cannot
