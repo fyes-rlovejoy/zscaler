@@ -66,6 +66,22 @@ ENTRA_VERIFIED_NAMES = {
 # Kept so future additions have an obvious home before someone verifies them.
 FALLBACK_GROUP_NAMES = {}
 
+# SAML attribute IDs on the Microsoft user IdP (72058199628316717) that identify an
+# INDIVIDUAL user rather than a group. A rule operand with objectType=SAML whose lhs is
+# one of these is a *single-user grant* -- its rhs is that user's Entra attribute value,
+# not a group Object ID. The groups claim (below) is the only one whose rhs is a group.
+GROUPS_SAML_ATTR = "72058199628316728"   # http://schemas.microsoft.com/ws/2008/06/identity/claims/groups
+USER_SAML_ATTRS = {
+    "72058199628316720": "objectId",     # .../identity/claims/objectidentifier -> Entra user objectId
+    "72058199628316725": "email",        # .../ws/2005/05/identity/claims/emailaddress
+    "72058199628316724": "upn",          # .../ws/2005/05/identity/claims/name
+}
+
+# Individual users named by single-user rules: Entra objectId (or email/UPN) -> label.
+USER_VERIFIED_NAMES = {
+    "9bab39e6-0274-43df-8fcf-7bd3c190d3fb": "Chris Henderson (Chris.Henderson@jetzero.aero)",
+}
+
 IDENTITY_TYPES = ("SAML", "SCIM_GROUP", "SCIM", "POSTURE", "TRUSTED_NETWORK",
                   "COUNTRY_CODE", "PLATFORM", "CLIENT_TYPE", "IDP")
 
@@ -188,7 +204,11 @@ def main():
             terms = []
             for o in ops:
                 t = o.get("objectType")
-                if t in ("SAML", "SCIM_GROUP", "SCIM"):
+                if t == "SAML" and o.get("lhs") in USER_SAML_ATTRS:
+                    val = o.get("rhs")
+                    nm = USER_VERIFIED_NAMES.get(val, val)
+                    terms.append("user `%s`" % nm)
+                elif t in ("SAML", "SCIM_GROUP", "SCIM"):
                     oid = o.get("rhs")
                     nm = gname.get(oid)
                     label = nm if nm else "(unknown group)"
@@ -327,10 +347,13 @@ def main():
     W("| Group | Entra Object ID | In SCIM sync | Name source | ZPA SCIM record |")
     W("|---|---|---|---|---|")
     referenced = []
+    user_ops = []   # (attr_kind, value) for per-user SAML operands
     for r in rules:
         for c in r.get("conditions", []) or []:
             for o in c.get("operands", []) or []:
-                if o.get("objectType") in ("SAML", "SCIM_GROUP", "SCIM"):
+                if o.get("objectType") == "SAML" and o.get("lhs") in USER_SAML_ATTRS:
+                    user_ops.append((USER_SAML_ATTRS[o.get("lhs")], o.get("rhs")))
+                elif o.get("objectType") in ("SAML", "SCIM_GROUP", "SCIM"):
                     referenced.append(o.get("rhs"))
     for oid in sorted(set(referenced), key=lambda x: (gname.get(x) or "").lower()):
         in_sync = "yes" if oid in synced else "no"
@@ -364,6 +387,19 @@ def main():
     W("")
     W("Rules match on **Object ID**, never on name, so a stale name is cosmetic — but it")
     W("will mislead anyone reasoning about which group to add someone to.")
+
+    if user_ops:
+        W("")
+        W("## Individual users named by rules (single-user grants)")
+        W("")
+        W("These rules gate on one person via a SAML **user** attribute, not a group.")
+        W("Prefer `objectId` (immutable Entra GUID); `email`/`upn` values drift on rename.")
+        W("")
+        W("| User | Matched on | Value |")
+        W("|---|---|---|")
+        for kind, val in sorted(set(user_ops), key=lambda x: USER_VERIFIED_NAMES.get(x[1], x[1]).lower()):
+            label = USER_VERIFIED_NAMES.get(val, "(unverified — not in USER_VERIFIED_NAMES)")
+            W("| %s | `%s` | `%s` |" % (label, kind, val))
     W("")
 
     out = "\n".join(L) + "\n"

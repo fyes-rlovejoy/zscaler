@@ -867,6 +867,39 @@ Pending Tier-4 (ports TBD): Cadenas, capital-essentials, SyndeiaCloudWithRLM,
 licproxy; web (80/443?) awg-web, kol-web, simplerisk. (`linux0` is `portal` — its three web
 dashboards are published as `gc-portal-web`; any *other* service on that host is still TBD.)
 
+### Single-user grant: Chris Henderson RDP to `10.1.10.181` (LGB, 2026-08-19)
+First use of a **per-user** gate instead of a group. ZPA has no "assign an app to a
+user" object; you scope an access rule to one person by matching a SAML **user**
+attribute. Chris is matched on his Entra `objectidentifier`
+(`9bab39e6-0274-43df-8fcf-7bd3c190d3fb`) — the immutable GUID, chosen over
+email/UPN so it survives a rename.
+
+| Object | ID | Detail |
+|---|---|---|
+| Segment group | `lgb-henderson-rdp-zpa-segment-grp` | `...812` — holds LGB hosts Chris may RDP |
+| App segment | `lgb-henderson-10-1-10-181-rdp` | `...813` — `10.1.10.181` TCP **3389**, `lgb-zpa-server-grp` (`...752`), lgb-pve connectors |
+| Access rule | `Allow lgb-henderson-rdp` | `...814` (order 12) — `APP_GROUP=...812` **AND** `SAML objectidentifier = 9bab39e6…` |
+
+Published **by IP** — only an IP was supplied, and IP-only means no DNS dependency
+and no most-specific-match shadowing to reason about.
+
+**Preconditions / unverified (all outside what the ZPA config API can show):**
+- **Chris must be assigned to the ZPA enterprise app in Entra** or he cannot
+  authenticate to ZPA at all — the access rule only scopes *which segments* an
+  already-authenticated user reaches. He is an internal Member, so likely already in
+  `Grp-ZPA-Access-JZUsers`; confirm if RDP does not connect.
+- **lgb connector reachability to `10.1.10.181`** — the connectors sit at
+  `10.1.130.106/107` (a different subnet); this depends on LGB internal routing.
+- **The host firewall on `10.1.10.181` must admit the lgb connector addresses on
+  3389.** Not testable from AWS.
+- Verify from Chris's ZCC client, then read the ZPA Access Log.
+
+**Scope note:** this is deliberately a one-off exception. A second host for Chris goes
+in `...812`; a second *user* for this host needs its own rule. Per-user gates do not
+scale — groups remain the tool for anything recurring. The generator
+(`zpa-access-matrix.py`) now recognises user-attribute operands and lists them under
+"Individual users named by rules" rather than mislabelling them as unknown groups.
+
 ## Per-environment publishing strategy
 
 `corp.jetzero.aero` resources exist in **more than one** network, so a single

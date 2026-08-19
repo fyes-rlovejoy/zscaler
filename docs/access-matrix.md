@@ -16,6 +16,7 @@ Later matches are listed as shadowed and have no effect.
 - **(`NX_TC_Security` OR `Engineers_Security`)** → `gc-cadenas`, `gc-capital-essentials`, `gc-fsxtank0-smb`, `gc-jz-lic`, `gc-license-servers`, `gc-teamcenter`, `gc-teamworkcloud`
 - **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`, `gc-cadenas-admin-rdp`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
+- **(user `Chris Henderson (Chris.Henderson@jetzero.aero)`)** → `lgb-henderson-10-1-10-181-rdp`
 - **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb`
 
 ## Service matrix
@@ -45,6 +46,7 @@ Later matches are listed as shadowed and have no effect.
 | `LGB-DFS1-RDP` (`...739`) | `lgb-dfs1.corp.jetzero.aero`, `10.1.130.108` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-dfs1-smb` (`...761`) | `lgb-dfs1.corp.jetzero.aero` | TCP 445 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `lgb-help-web` (`...790`) | `help.corp.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-glpi-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin` OR `Grp-ZPA-External-GLPI`) |
+| `lgb-henderson-10-1-10-181-rdp` (`...813`) | `10.1.10.181` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-henderson-rdp-zpa-segment-grp` | (user `Chris Henderson (Chris.Henderson@jetzero.aero)`) |
 | `lgb-homies-web` (`...800`) | `homies.jetzero.aero`, `10.1.130.60`, `*.homies.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-jzusers-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`) |
 | `lgb-pv-deb0-ssh` (`...798`) | `pv-deb0.corp.jetzero.aero`, `10.1.130.100` | TCP 22 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-pve-nodes-web` (`...797`) | `lgb-pve1.corp.jetzero.aero`, `lgb-pve2.corp.jetzero.aero` | TCP 8006 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
@@ -102,4 +104,13 @@ No `APP_GROUP` condition, so these are evaluated for all traffic.
 
 Rules match on **Object ID**, never on name, so a stale name is cosmetic — but it
 will mislead anyone reasoning about which group to add someone to.
+
+## Individual users named by rules (single-user grants)
+
+These rules gate on one person via a SAML **user** attribute, not a group.
+Prefer `objectId` (immutable Entra GUID); `email`/`upn` values drift on rename.
+
+| User | Matched on | Value |
+|---|---|---|
+| Chris Henderson (Chris.Henderson@jetzero.aero) | `objectId` | `9bab39e6-0274-43df-8fcf-7bd3c190d3fb` |
 
