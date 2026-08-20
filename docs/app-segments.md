@@ -48,6 +48,11 @@ subnet); the per-app model publishes only the exact host+ports needed. `lgb-dcs-
 is a *static* server group (single server `lgb-dc1`), so a new **dynamic** server
 group was created for these apps.
 
+> **On-site direct access (2026-08-20):** all 12 LGB-local segments were set to
+> `bypassType: ON_NET` — direct over the LAN when on the LGB trusted network, tunneled
+> via ZPA off-site. See `docs/trusted-network-lgb.md` for the trusted-network detection
+> config and the `domain.bypass.not.same` shared-domain constraint.
+
 | Object | Name | ID | Detail |
 |--------|------|----|--------|
 | Segment group | `lgb-zpa-segment-grp` | `72058199628316751` | |
