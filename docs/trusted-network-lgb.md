@@ -186,6 +186,17 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
    or **Logout -> Login**. **No reboot/reinstall** — the driver is unchanged
    (Packet Filter-Based), so this is a pure policy refresh, not a driver swap.
 
+**App Profile: CLONE the Default, do not hand-build.** The Default Windows App Profile
+is read-only, and the "Add Windows Policy" dialog shows Zscaler *factory* defaults, which
+are **not** this tenant's Default (ZPA-enablement, auth/IdP, hostname, posture, passwords
+were all customized at setup). A wrong field here can break ZCC for assigned users (e.g.
+factory default with ZPA disabled = no private access). Safe path: **Duplicate/Copy** the
+Default Windows policy (row kebab/copy action) to get an editable clone with every setting
+preserved, then change **only** the Forwarding Profile to `LGB-ZPA-ONNET`, set membership
++ order, Save. No clone action available -> replicate field-for-field from the read-only
+Default view. For a cautious rollout, scope the clone's membership to a small LGB test
+group first, then broaden.
+
 **Blast radius is safe fleet-wide:** the added criteria only change behavior for devices
 that *match* them (physically at LGB). Every other user stays off-trusted and tunnels
 exactly as today. So it's fine to point a broad App Profile at the new profile.
