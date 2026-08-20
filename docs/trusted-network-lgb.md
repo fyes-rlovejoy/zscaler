@@ -134,6 +134,49 @@ The **Default forwarding profile is read-only** in ZCC — you cannot edit it. T
 
 No PAC change is required for `ON_NET`.
 
+### What the live Default profile actually shows (2026-08-20)
+
+Viewed the read-only **Default** forwarding profile. Findings:
+- **ZPA actions are already correct** — On-Trusted / VPN-Trusted / Off-Trusted all
+  **Tunnel**. No ZPA-action change needed (the Add-dialog's VPN-Trusted=None default was
+  a red herring; the real Default is fine).
+- **Trusted Network Criteria is EMPTY**, and Default is **read-only**. In current ZCC
+  the forwarding profile's own Trusted Network Criteria drive on-trusted detection, so a
+  device on the Default profile is **always off-trusted → ON_NET never bypasses.** The
+  global `LGB-Corp` trusted network (Administration -> Trusted Networks) is **not** wired
+  into this profile. This is the missing piece — not any ZPA-action setting.
+- Driver: **Packet Filter-Based**, **Z-Tunnel 1.0**. ZIA On-Trusted: Tunnel (moot,
+  ZPA-only).
+
+**Decisive check:** on a machine physically at LGB, does ZCC show **On Trusted
+Network**? If **no** (expected, given the empty criteria), do the fix below. If somehow
+**yes**, detection is coming from elsewhere and you can just verify ON_NET bypass.
+
+### Fix — new forwarding profile carrying the criteria, then assign it
+
+1. **Add** a forwarding profile (Default can't be edited). **Mirror the Default** so the
+   only functional delta is the criteria:
+   - Name: e.g. `LGB-ZPA-ONNET`
+   - **Trusted Network Criteria -> Add Condition** — add the LGB criteria (same as the
+     `LGB-Corp` definition): **DNS Search Domain** contains `corp.jetzero.aero` **and**
+     the strong check **hostname `lgb-dc1.corp.jetzero.aero` resolves to `10.1.130.10`**.
+     This is the part the Default lacks.
+   - Driver: **Packet Filter-Based** (match Default; don't change drivers here).
+   - **ZPA**: On-Trusted **Tunnel**, VPN-Trusted **Same as On-Trusted** (Tunnel),
+     Off-Trusted **Same as On-Trusted** (Tunnel) — mirrors Default.
+   - ZIA: leave matching Default (moot, ZPA-only) or set On-Trusted **None** — either is
+     fine.
+   - Optional refinements: **Evaluate against All Default Route Adapters = On**, **Skip
+     Trusted Criteria for VPN Adapters = On**.
+   - **Save.**
+2. **Assign it: Administration -> App Profiles -> (each App Profile LGB users fall under,
+   per OS) -> Forwarding Profile = `LGB-ZPA-ONNET` -> Save.** A profile no App Profile
+   references does nothing.
+
+**Blast radius is safe fleet-wide:** the added criteria only change behavior for devices
+that *match* them (physically at LGB). Every other user stays off-trusted and tunnels
+exactly as today. So it's fine to point a broad App Profile at the new profile.
+
 ## DNS / routing assumptions (already true, worth confirming)
 
 - On-net, the LGB DC (`10.1.130.10`) resolves `corp.jetzero.aero` /
