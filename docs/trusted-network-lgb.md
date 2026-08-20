@@ -13,7 +13,9 @@ back to ZPA. Set up 2026-08-20.
 | `gc-portal-web` TCP 5001 | **Done** — live ports 5000/5001/5050/8080, stays `NEVER` |
 | ZCC Trusted Network `LGB-Corp` | **Done** (per the operator who set it up) |
 | ZIA licensing | **Resolved 2026-08-20: ZPA-only.** ZIA provisioned (Entra SSO app exists) but not in use -> set ZIA action **None** in all states. |
-| **ZCC Forwarding Profile** | **TODO** — the one remaining step (§ below). Manual: it lives in the ZCC/Mobile-Admin portal, not the ZPA config API, so it cannot be scripted from this repo. |
+| ZCC Forwarding Profile `LGB-ZPA-ONNET` | **Done** — mirrors Default + LGB trusted-network criteria. |
+| ZCC App Profile `JZ` (Windows) | **Done + validated 2026-08-20** — Default-clone at Rule Order 1, forwarding profile = `LGB-ZPA-ONNET`. **Verified working for a test user on the LGB LAN** (lgb-* resolve to 10.1.x / bypassed; gc-* still tunneled). |
+| **Fleet rollout** | **TODO** — broaden `JZ` from the test user to all (Users/Groups = None = catch-all), or an LGB group. |
 
 The ZPA config side (segments + ports) is fully applied and re-checked against
 live state; nothing further is needed there. What remains is a portal edit plus
