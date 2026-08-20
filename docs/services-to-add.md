@@ -19,13 +19,15 @@ Status as of 2026-07-29 — all four published in ZPA. See app-segments.md for I
     gc-admin-rdp-ssh ...765 on 22/3389). TODO: give it a friendly CNAME such as
     ctb-dev.gc.jetzero.aero and republish on that.
 
-[x] portal.gc.jetzero.aero 5000 5050 8080 - three dashboards - any JZ user
+[x] portal.gc.jetzero.aero 5000 5001 5050 8080 - dashboards - any JZ user
     -> gc-portal-web (...802), jz-all-users-zpa-segment-grp, aws-gc connectors. Live.
     Host is linux0 172.30.1.183 (TC VPC, tc_test_sg). Scanned 2026-08-06 from
     utility-win0: 5000 open (HTTP 200 "Dashboard - License Poll"), 5050 open
     (Werkzeug/Flask, 302 -> /login), 8080 open (HTTP 200 "Dashboard").
     8000 CLOSED - nothing listening, so not published. 80/443/3000/8443 closed too.
     All plain HTTP, no TLS on any of the three - so no 443 published.
+    2026-08-20: added TCP 5001 by request (all JZ users). Not in the 2026-08-06
+    scan above; presumed a newly-stood-up dashboard/service on linux0.
     No SG change needed: tc_test_sg already allows all protocols from 172.30.0.0/16
     and 172.32.0.0/20 (both connector /28s are inside the latter).
     Published by FQDN only - adding the IP would shadow gc-admin-rdp-ssh (...765)

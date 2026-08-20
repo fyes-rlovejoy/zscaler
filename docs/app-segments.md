@@ -414,7 +414,7 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | `jz-all-users-zpa-segment-grp` | `...764` | `gc-ad-services` (`...773`) | `gc.jetzero.aero` + `*.gc.jetzero.aero` — gc AD/DC (Kerberos/LDAP/locator) | TCP 53/88/135/389/464, UDP 53/88/389/464 | `Allow jz-all-users-...` (`...771`) |
 | | | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` → `map-web` `172.32.8.67` | TCP 80, 443 | (same rule) |
 | | | `gc-ctb-web` (`...792`) | `ctb.gc.jetzero.aero` → internal ALB `ctb-frontend-private` (`172.32.10.27/.56`) | TCP 80, 443 | (same rule) |
-| | | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` → `linux0` `172.30.1.183` (TC VPC) | TCP 5000, 5050, 8080 | (same rule) |
+| | | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` → `linux0` `172.30.1.183` (TC VPC) | TCP 5000, 5001, 5050, 8080 | (same rule) |
 | | | `gc-ctb-dev-web` (`...803`) | `internal-ctb-dev-frontend-private-1131377327.us-gov-west-1.elb.amazonaws.com` → internal ALB `ctb-dev-frontend-private` (`172.32.10.165/.90`) | TCP 80 | (same rule) |
 
 ### `gc-ctb-dev-web` — CTB dev frontend by raw ALB name (2026-08-06)
@@ -448,6 +448,7 @@ under "pending Tier-4, ports TBD" is the portal. Scanned from `utility-win0` (sa
 | Port | State | What answers |
 |---|---|---|
 | **5000** | open | HTTP 200, title *Dashboard - License Poll…* |
+| **5001** | added 2026-08-20 | published by request (all JZ users); not in the 2026-08-06 scan — presumed a newly-stood-up service on `linux0` |
 | **5050** | open | HTTP, `Werkzeug/3.0.1 Python/3.9.23`, 302 → `/login` |
 | **8080** | open | HTTP 200, title *Dashboard* |
 | 8000 | closed | the "maybe 8000" guess — nothing listening |
