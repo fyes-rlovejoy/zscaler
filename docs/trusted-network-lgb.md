@@ -167,10 +167,16 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
    - ZIA: **match the Default exactly** (On-Trusted `Tunnel` / Z-Tunnel 1.0,
      VPN-Trusted `Enforce Proxy`, Off-Trusted same-as-on-trusted). Moot under ZPA-only;
      don't diverge from Default.
-   - Trusted Network Evaluation toggles: **match Default = all OFF.** The two
-     refinements (Evaluate-all-adapters, Skip-VPN-adapters) are optional — enable only
-     if on-LAN detection proves flaky (docked machines) or VPN users falsely bypass;
-     otherwise leave OFF to keep the diff minimal.
+   - Trusted Network Evaluation (**deviates from Default, decided 2026-08-20**):
+     Evaluate against All Default Route Adapters **ON**, Enable Split VPN-Trusted
+     Network **OFF**, Skip Trusted Criteria match for VPN Adapters **ON**. Rationale:
+     docked machines (wired+wifi) detect reliably, and VPN users (OpenVPN coexistence)
+     don't falsely bypass.
+
+**Complete deviation set from Default — nothing else changes:** (1) profile name,
+(2) the two Trusted Network Criteria conditions added, (3) Evaluate-all-adapters ON,
+(4) Skip-VPN-adapters ON. Every other field is a byte-for-byte copy of the Default
+(driver Packet Filter-Based; all ZPA actions Tunnel; ZIA left as-is, moot under ZPA-only).
    - **Save.**
 2. **Assign it: Administration -> App Profiles -> (each App Profile LGB users fall under,
    per OS) -> Forwarding Profile = `LGB-ZPA-ONNET` -> Save.** A profile no App Profile
