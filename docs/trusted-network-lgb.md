@@ -186,6 +186,21 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
    or **Logout -> Login**. **No reboot/reinstall** — the driver is unchanged
    (Packet Filter-Based), so this is a pure policy refresh, not a driver swap.
 
+**Update after viewing the live Default Windows Policy (2026-08-20):** it is
+**essentially stock** — all factory defaults, Groups/Users = None (it's the catch-all,
+Rule Order 2), Forwarding Profile = Default. Notably there is **no ZPA on/off toggle in
+the App Profile** (ZPA is enabled by the forwarding profile's Tunnel actions, already
+done), which was the main risk. So a new Windows policy built from the Add-dialog
+defaults matches the Default closely; the only deliberate change is Forwarding Profile ->
+`LGB-ZPA-ONNET`. Still glance at the collapsed AUTHENTICATION/PASSWORDS/ADVANCED sections
+to confirm they're default.
+
+**Roll out test-user-first:** create the new Windows policy with **Users = a test
+account only**, Rule Order above Default, Forwarding Profile `LGB-ZPA-ONNET`. Only that
+user is affected (everyone else falls through to Default). Validate at LGB, then broaden.
+Before broadening to all/LGB-group, check what the existing **Order-1** policy targets so
+the broad policy doesn't shadow it.
+
 **App Profile: CLONE the Default, do not hand-build.** The Default Windows App Profile
 is read-only, and the "Add Windows Policy" dialog shows Zscaler *factory* defaults, which
 are **not** this tenant's Default (ZPA-enablement, auth/IdP, hostname, posture, passwords
