@@ -110,12 +110,12 @@ use) → Edit.** Assign **`LGB-Corp`** as the On-Trusted-Network condition, then
   as part of this rollout. Moving to Route-Based (ZTunnel 2.0) is a separate,
   test-it-on-its-own modernization.
 
-**Forwarding Profile Action — ZIA: set On-Trusted Network = `None`** (2026-08-20:
-tenant confirmed **ZPA-only**; ZIA provisioned but not in use). With the two "Same as
-On-Trusted Network" boxes checked, VPN- and Off-Trusted follow to `None` too. Leaving
-it at the default `Tunnel with Local Proxy` would tell ZCC to forward web traffic to a
-ZIA cloud this tenant isn't using — `None` avoids that. Block-Unreachable /
-Dynamic-ZIA-Edge / System-Proxy stay at default (irrelevant once ZIA is `None`).
+**Forwarding Profile Action — ZIA: match the Default, don't change it.** Tenant is
+**ZPA-only**, so nothing rides the ZIA action — changing it (e.g. to `None`) only adds a
+needless diff from the known-good Default. The guiding principle for the whole profile:
+**mirror the Default exactly; the one deliberate change is the Trusted Network Criteria
+the Default lacks.** (The Default's ZIA, for reference: On-Trusted `Tunnel` /
+Z-Tunnel 1.0, VPN-Trusted `Enforce Proxy`, Off-Trusted same-as-on-trusted = `Tunnel`.)
 
 The **Default forwarding profile is read-only** in ZCC — you cannot edit it. Two paths:
 
@@ -164,10 +164,13 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
    - Driver: **Packet Filter-Based** (match Default; don't change drivers here).
    - **ZPA**: On-Trusted **Tunnel**, VPN-Trusted **Same as On-Trusted** (Tunnel),
      Off-Trusted **Same as On-Trusted** (Tunnel) — mirrors Default.
-   - ZIA: leave matching Default (moot, ZPA-only) or set On-Trusted **None** — either is
-     fine.
-   - Optional refinements: **Evaluate against All Default Route Adapters = On**, **Skip
-     Trusted Criteria for VPN Adapters = On**.
+   - ZIA: **match the Default exactly** (On-Trusted `Tunnel` / Z-Tunnel 1.0,
+     VPN-Trusted `Enforce Proxy`, Off-Trusted same-as-on-trusted). Moot under ZPA-only;
+     don't diverge from Default.
+   - Trusted Network Evaluation toggles: **match Default = all OFF.** The two
+     refinements (Evaluate-all-adapters, Skip-VPN-adapters) are optional — enable only
+     if on-LAN detection proves flaky (docked machines) or VPN users falsely bypass;
+     otherwise leave OFF to keep the diff minimal.
    - **Save.**
 2. **Assign it: Administration -> App Profiles -> (each App Profile LGB users fall under,
    per OS) -> Forwarding Profile = `LGB-ZPA-ONNET` -> Save.** A profile no App Profile
