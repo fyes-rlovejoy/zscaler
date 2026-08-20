@@ -181,6 +181,10 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
 2. **Assign it: Administration -> App Profiles -> (each App Profile LGB users fall under,
    per OS) -> Forwarding Profile = `LGB-ZPA-ONNET` -> Save.** A profile no App Profile
    references does nothing.
+3. **Propagation to clients:** automatic on ZCC's next policy pull (login / network
+   change / periodic). To force it on a test machine: ZCC tray icon -> **Update Policy**,
+   or **Logout -> Login**. **No reboot/reinstall** — the driver is unchanged
+   (Packet Filter-Based), so this is a pure policy refresh, not a driver swap.
 
 **Blast radius is safe fleet-wide:** the added criteria only change behavior for devices
 that *match* them (physically at LGB). Every other user stays off-trusted and tunnels
