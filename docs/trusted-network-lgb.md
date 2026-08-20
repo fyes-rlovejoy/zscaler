@@ -117,7 +117,22 @@ it at the default `Tunnel with Local Proxy` would tell ZCC to forward web traffi
 ZIA cloud this tenant isn't using — `None` avoids that. Block-Unreachable /
 Dynamic-ZIA-Edge / System-Proxy stay at default (irrelevant once ZIA is `None`).
 
-No App Profile / PAC change is required for `ON_NET`.
+The **Default forwarding profile is read-only** in ZCC — you cannot edit it. Two paths:
+
+- **Path A (often enough — check first):** trusted-network detection is *global* (from
+  the `LGB-Corp` definition), and the forwarding profile only decides what to *do* per
+  network state. If the Default profile's **ZPA On-Trusted = Tunnel** (the usual
+  default), then `ON_NET` already works on the LGB LAN with no new profile — just
+  verify. View the Default (read-only is fine) and check its ZPA section. The only gap
+  the Default may have is **ZPA VPN-Trusted = None**, which matters *only* for users on
+  a VPN (e.g. OpenVPN coexistence), not for on-LAN testing.
+- **Path B (create + assign):** if the Default has a gap to fix (VPN-Trusted = None) or
+  you want the refinements (Evaluate-all-adapters, Skip-VPN-adapters), **Add** a new
+  forwarding profile with the settings above, then bind it: **Administration → App
+  Profiles → (each App Profile LGB users fall under, per OS) → Forwarding Profile =**
+  the new one. A new profile that isn't referenced by an App Profile does nothing.
+
+No PAC change is required for `ON_NET`.
 
 ## DNS / routing assumptions (already true, worth confirming)
 
