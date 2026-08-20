@@ -5,6 +5,19 @@ services **directly over the LAN** instead of hairpinning up to the Zscaler clou
 and back through an App Connector. Off-site, the same names transparently fall
 back to ZPA. Set up 2026-08-20.
 
+## Status (2026-08-20, live-verified)
+
+| Piece | State |
+|---|---|
+| ZPA app-segment `ON_NET` flips (12 LGB segments) | **Done** — verified live: 12 ON_NET, 0 NEVER |
+| `gc-portal-web` TCP 5001 | **Done** — live ports 5000/5001/5050/8080, stays `NEVER` |
+| ZCC Trusted Network `LGB-Corp` | **Done** (per the operator who set it up) |
+| **ZCC Forwarding Profile** | **TODO** — the one remaining step (§ below). Manual: it lives in the ZCC/Mobile-Admin portal, not the ZPA config API, so it cannot be scripted from this repo. |
+
+The ZPA config side (segments + ports) is fully applied and re-checked against
+live state; nothing further is needed there. What remains is a portal edit plus
+on-LAN verification.
+
 ## How it works — two pieces
 
 1. **App-segment `bypassType: ON_NET`** (the ZPA side — **done**, see below). A
@@ -73,14 +86,40 @@ domain. (Wildcard vs. exact — e.g. `*.corp.jetzero.aero` vs `corp.jetzero.aero
   guest/again-untrusted wifi that happens to share a suffix still won't qualify.
 
 **Client Connector Portal → Administration → Forwarding Profile → (the profile in
-use) → Edit**
+use) → Edit.** Assign **`LGB-Corp`** as the On-Trusted-Network condition, then set:
 
-- Under **Trusted Network**, add/assign **`LGB-Corp`** to the "On Trusted Network"
-  condition.
-- **ZPA action** in every state (On/Off Trusted Network, VPN Trusted Network):
-  **Tunnel / Enabled.** (We are *not* disabling ZPA — the `ON_NET` segments handle
-  the direct routing themselves.)
-- **ZIA action:** leave as your current policy; unrelated to this change.
+**Forwarding Profile Action — ZPA (the critical part):**
+- On-Trusted Network → **Tunnel** — *not None.* `ON_NET` does the per-app direct
+  routing; ZPA must keep tunneling so the `NEVER` apps (all `gc-*`: CTB, portal,
+  Teamcenter) still work in-building. `None` here = ZPA off on-site = those apps break.
+- VPN-Trusted Network → **Same as On-Trusted Network** (= Tunnel).
+- Off-Trusted Network → **Tunnel.**
+- Dynamic ZPA Service Edge Assignment → **Off** (no private Service Edges).
+
+**Trusted Network Evaluation:**
+- Evaluate Trusted NW against All Default Route Adapters → **Enable** (docked laptops =
+  wired + wifi; safe given the strong hostname check — validate on a docked machine).
+- Skip Trusted Criteria match for VPN Adapters → **Enable** (so a VPN user, incl. a
+  leftover OpenVPN during migration, isn't mis-detected as on-LAN).
+- Enable Split VPN-Trusted Network → **Off.**
+
+**Windows Driver Selection:**
+- Tunnel Driver Type → **Route-Based** (modern ZTunnel; fall back to Packet-Filter
+  only on a specific NDIS/compat issue).
+
+**Forwarding Profile Action — ZIA:** unrelated to the ON_NET change.
+- ZPA-only tenant → leave as-is / `None`.
+- ZIA in use → simplest is **Tunnel** (or Tunnel w/ Local Proxy) in all states; set
+  On-Trusted → `None` only if LGB has its own on-prem web proxy. Leave
+  Block-Unreachable / Dynamic-ZIA-Edge / System-Proxy at default unless there's a ZIA
+  design reason.
+- **OPEN QUESTION — confirm before setting the ZIA action:** is ZIA licensed/used in
+  this tenant, or ZPA-only? Evidence is ambiguous: a `ZScaler ZIA SSO` enterprise app
+  exists in Entra (`zscalergov.net`, see `entra-appgroup-migration.md`), which shows
+  ZIA SSO was provisioned — but an SSO app is not proof ZIA is licensed or actively
+  forwarding web traffic, and that same app is flagged elsewhere as misconfigured.
+  This repo has **no** ZIA/ZCC API access to check definitively. Confirm from the ZCC
+  app profile (which services are enabled) or the Zscaler subscription.
 
 No App Profile / PAC change is required for `ON_NET`.
 
