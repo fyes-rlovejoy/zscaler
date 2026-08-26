@@ -48,7 +48,7 @@ tunnels off-site.
 | Segment | Domains | Ports |
 |---|---|---|
 | `lgb-ad-services` (`...755`) | `corp.jetzero.aero`, `lgb-dc1.corp…` | AD 53/88/135/389/445/464 |
-| `lgb-corp-smb` (`...756`) | `*.corp.jetzero.aero` | SMB 445 (DFS targets) |
+| `lgb-corp-ad-smb` (`...756`) | `*.corp.jetzero.aero` | SMB 445 + AD 53/88/135/389/464 (DC-Locator/Kerberos for DFS targets) |
 | `lgb-dfs1-smb` (`...761`) | `lgb-dfs1.corp…` | SMB 445 (DFS namespace) |
 | `lgb-dc1-rdp` (`...760`) | `10.1.130.10`, `lgb-dc1.corp…` | RDP 3389 |
 | `LGB-DFS1-RDP` (`...739`) | `lgb-dfs1.corp…`, `10.1.130.108` | RDP 3389 |

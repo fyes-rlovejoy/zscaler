@@ -1,6 +1,6 @@
 # ZPA access matrix
 
-**Generated 2026-08-21 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
+**Generated 2026-08-26 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
 — re-run the script instead.** For design rationale, shadowing traps and
 troubleshooting history see [app-segments.md](app-segments.md); this file answers only
 "what is published and who can reach it".
@@ -17,7 +17,7 @@ Later matches are listed as shadowed and have no effect.
 - **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`, `gc-cadenas-admin-rdp`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
 - **(user `Chris Henderson (Chris.Henderson@jetzero.aero)` OR `zpa-lgb-admin`)** → `lgb-henderson-10-1-10-63-rdp`
-- **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-smb`, `lgb-dfs1-smb`
+- **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-ad-smb`, `lgb-dfs1-smb`
 
 ## Service matrix
 
@@ -41,7 +41,7 @@ Later matches are listed as shadowed and have no effect.
 | `gc-teamcenter` (`...767`) | `acp.gc.jetzero.aero`, `sandbox.gc.jetzero.aero`, `prd.gc.jetzero.aero`, `dev1.gc.jetzero.aero` | TCP 80, 443, 3000, 4544, 8080 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero`, `172.30.1.228` | TCP 3579, 8111, 8443, 10002 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `lgb-ad-services` (`...755`) | `corp.jetzero.aero`, `lgb-dc1.corp.jetzero.aero` | TCP 53, 88, 135, 389, 445, 464; UDP 53, 88, 389, 464 | `lgb-pve-zpa-app-con-grp` | `lgb-zpa-segment-grp` | **all authenticated users** (no identity condition) |
-| `lgb-corp-smb` (`...756`) | `*.corp.jetzero.aero` | TCP 445 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
+| `lgb-corp-ad-smb` (`...756`) | `*.corp.jetzero.aero` | TCP 53, 88, 135, 389, 445, 464; UDP 53, 88, 389, 464 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `lgb-dc1-rdp` (`...760`) | `10.1.130.10`, `lgb-dc1.corp.jetzero.aero` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `LGB-DFS1-RDP` (`...739`) | `lgb-dfs1.corp.jetzero.aero`, `10.1.130.108` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-dfs1-smb` (`...761`) | `lgb-dfs1.corp.jetzero.aero` | TCP 445 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
@@ -55,7 +55,7 @@ Later matches are listed as shadowed and have no effect.
 
 ## Shadowed (inert) rules
 
-- `lgb-corp-smb` on `lgb-dfs-zpa-segment-grp`: rule `Allow lgb-dfs-zpa-segment-grp - groups` (order 9) is shadowed by `Allow lgb-dfs-zpa-segment-grp` (order 8). Its conditions — (`Grp-ZPA-Access-JZUsers` OR `Grp-ZPA-LGB-DFSAccess`) — have **no effect** until the earlier rule is removed.
+- `lgb-corp-ad-smb` on `lgb-dfs-zpa-segment-grp`: rule `Allow lgb-dfs-zpa-segment-grp - groups` (order 9) is shadowed by `Allow lgb-dfs-zpa-segment-grp` (order 8). Its conditions — (`Grp-ZPA-Access-JZUsers` OR `Grp-ZPA-LGB-DFSAccess`) — have **no effect** until the earlier rule is removed.
 - `lgb-dfs1-smb` on `lgb-dfs-zpa-segment-grp`: rule `Allow lgb-dfs-zpa-segment-grp - groups` (order 9) is shadowed by `Allow lgb-dfs-zpa-segment-grp` (order 8). Its conditions — (`Grp-ZPA-Access-JZUsers` OR `Grp-ZPA-LGB-DFSAccess`) — have **no effect** until the earlier rule is removed.
 
 ## Open to all authenticated users
@@ -70,7 +70,7 @@ can reach them — including external-user accounts.
 - `gc-map-web` (`jz-all-users-zpa-segment-grp`)
 - `gc-portal-web` (`jz-all-users-zpa-segment-grp`)
 - `lgb-ad-services` (`lgb-zpa-segment-grp`)
-- `lgb-corp-smb` (`lgb-dfs-zpa-segment-grp`)
+- `lgb-corp-ad-smb` (`lgb-dfs-zpa-segment-grp`)
 - `lgb-dfs1-smb` (`lgb-dfs-zpa-segment-grp`)
 
 ## Rules that apply to every service
