@@ -85,8 +85,36 @@ domain. (Wildcard vs. exact — e.g. `*.corp.jetzero.aero` vs `corp.jetzero.aero
     must resolve to `10.1.130.10`. This is what makes it un-spoofable off-net — a
     random network can advertise the suffix, but only the LGB DC answers this name
     with this IP.
-- Recommendation: require **DNS suffix AND the hostname-resolves-to-IP** check, so
-  guest/again-untrusted wifi that happens to share a suffix still won't qualify.
+- **CRITICAL — conditions must be combined as match ALL (AND), never match ANY (OR).**
+  See the feedback-loop gotcha below. In short: `lgb-dc1.corp.jetzero.aero` and
+  `10.1.130.10` are **themselves published ZPA app segments** (`lgb-ad-services` ...755,
+  `lgb-dc1-rdp` ...760, both ON_NET), so off-network ZPA can *satisfy the
+  hostname-resolves-to-IP check through the tunnel*. Under match-ANY that one check
+  passes on its own and the device falsely detects trusted off-net. Match-ALL forces the
+  **DNS Search Domain** and **DNS Server** conditions to hold too, and those reflect the
+  *physical* adapter (ZPA does not change them), so they correctly fail off-net.
+
+> ### Gotcha — the trusted test flapped on iOS (root-caused 2026-09-02)
+> An off-network iPad oscillated between trusted and untrusted (LGB apps working, then
+> not). Root cause: a **feedback loop**. The anti-spoof host in the trusted test
+> (`lgb-dc1.corp.jetzero.aero` → `10.1.130.10`) is a **published ON_NET ZPA segment**, so:
+> (1) off-net the DC is reachable *only through ZPA*; (2) with the tunnel up, ZCC can
+> satisfy the resolve check via ZPA → **trusted**; (3) trusted **bypasses** the 12 ON_NET
+> `lgb-*` segments, incl. the DC, so the ZPA path to the DC disappears → **untrusted**;
+> (4) untrusted re-enables the tunnel → DC reachable again → **trusted** … flap. The
+> trust signal and what it switches off were the same resource. It only bit iOS because
+> Windows was validated *on* the LGB LAN (no loop) and evaluates against the physical
+> adapter; iOS evaluated the check through the tunnel.
+>
+> **Fix applied:** the `LGB-Corp` criteria were set to match **ANY** — so the
+> ZPA-satisfiable hostname check triggered on its own. Changed to match **ALL** so the
+> physical-adapter conditions (DNS suffix + DNS server `10.1.130.10`) must also hold; those
+> fail off-net, breaking the loop. **Do not revert to match-ANY.**
+>
+> **Stronger hardening (optional):** prefer a discriminator ZPA can't satisfy at all — the
+> **DNS Server = `10.1.130.10`** condition (read from adapter config, never spoofed by ZPA)
+> — or base any hostname-resolves check on a host that is **not** a published ZPA app, so
+> ZPA cannot resolve it off-net.
 
 **Client Connector Portal → Administration → Forwarding Profile → (the profile in
 use) → Edit.** Assign **`LGB-Corp`** as the On-Trusted-Network condition, then set:
