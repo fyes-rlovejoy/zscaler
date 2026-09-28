@@ -874,7 +874,7 @@ Pending Tier-4 (ports TBD): Cadenas, capital-essentials, SyndeiaCloudWithRLM,
 licproxy; web (80/443?) awg-web, kol-web, simplerisk. (`linux0` is `portal` — its three web
 dashboards are published as `gc-portal-web`; any *other* service on that host is still TBD.)
 
-### Single-user grant: Chris Henderson RDP to `10.1.10.63` (LGB, 2026-08-19)
+### Single-user grant: Chris Henderson RDP to `10.1.3.30` (LGB, 2026-08-19)
 First use of a **per-user** gate instead of a group. ZPA has no "assign an app to a
 user" object; you scope an access rule to one person by matching a SAML **user**
 attribute. Chris is matched on his Entra `objectidentifier`
@@ -884,7 +884,7 @@ email/UPN so it survives a rename.
 | Object | ID | Detail |
 |---|---|---|
 | Segment group | `lgb-henderson-rdp-zpa-segment-grp` | `...812` — holds LGB hosts Chris may RDP |
-| App segment | `lgb-henderson-10-1-10-63-rdp` | `...813` — `10.1.10.63` TCP **3389**, `lgb-zpa-server-grp` (`...752`), lgb-pve connectors (IP changed from `10.1.10.181` on 2026-08-21) |
+| App segment | `lgb-henderson-10-1-3-30-rdp` | `...813` — `10.1.3.30` TCP **3389**, `lgb-zpa-server-grp` (`...752`), lgb-pve connectors (IP history: `10.1.10.181` -> `10.1.10.63` 2026-08-21 -> `10.1.3.30` 2026-09-28) |
 | Access rule | `Allow lgb-henderson-rdp` | `...814` (order 12) — `APP_GROUP=...812` **AND** (`SAML objectidentifier = 9bab39e6…` **OR** `zpa-lgb-admin` group) |
 
 Published **by IP** — only an IP was supplied, and IP-only means no DNS dependency
@@ -900,9 +900,9 @@ RDP by an admin therefore proves the *network path* (connectors -> host -> 3389)
   authenticate to ZPA at all — the access rule only scopes *which segments* an
   already-authenticated user reaches. He is an internal Member, so likely already in
   `Grp-ZPA-Access-JZUsers`; confirm if RDP does not connect.
-- **lgb connector reachability to `10.1.10.63`** — the connectors sit at
+- **lgb connector reachability to `10.1.3.30`** — the connectors sit at
   `10.1.130.106/107` (a different subnet); this depends on LGB internal routing.
-- **The host firewall on `10.1.10.63` must admit the lgb connector addresses on
+- **The host firewall on `10.1.3.30` must admit the lgb connector addresses on
   3389.** Not testable from AWS.
 - Verify from Chris's ZCC client, then read the ZPA Access Log.
 

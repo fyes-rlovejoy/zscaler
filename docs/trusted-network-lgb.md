@@ -58,7 +58,7 @@ tunnels off-site.
 | `lgb-pve-nodes-web` (`...797`) | `lgb-pve1/2.corp…` | Proxmox 8006 |
 | `lgb-winutil0-rdp` (`...774`) | `lgb-winutil0.corp…` | RDP 3389 |
 | `lgb-pv-deb0-ssh` (`...798`) | `pv-deb0.corp…`, `10.1.130.100` | SSH 22 |
-| `lgb-henderson-…-rdp` (`...813`) | `10.1.10.63` | RDP 3389 |
+| `lgb-henderson-…-rdp` (`...813`) | `10.1.3.30` | RDP 3389 |
 
 Everything else (`gc-*`, `aws-lz-*`) stays `NEVER` — reached only through ZPA.
 
