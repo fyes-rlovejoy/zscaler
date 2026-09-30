@@ -644,17 +644,21 @@ gated by its own group's rule.
 publishes all TCP/UDP to engineers via the static server group to `172.30.1.62`, where
 27000/1101 are open.
 
-**TWC-by-name is still the one open item (2026-09-30).** The IP path (`172.30.1.228`) is
-live now that the SG admits the connectors. The **name** path is not: the connectors
-resolve `teamworkcloud.jetzero.aero` publicly to `3.30.120.80` (licproxy). The private
-answer seen on the Syndeia box is a **local `/etc/hosts` test entry**
-(`172.30.1.228 teamworkcloud.jetzero.aero  # Temporarily point Syndeia ...`), NOT a DNS
-record - the gc AD DNS (`172.30.11.31`/`172.30.1.251`) returns nothing for that name, and
-the connectors only forward `gc.jetzero.aero` there. To make the name work over ZPA: add a
-resolver forward rule for `teamworkcloud.jetzero.aero` to whichever AD server actually holds
-the `jetzero.aero` zone, OR publish `teamworkcloud.gc.jetzero.aero -> 172.30.1.228` on the gc
-AD DNS + reissue the cert with that SAN. Until then, engineers use the IP (cert-name warning
-on the `:8443` webapp). Route 53 private zone was ruled out by the owner.
+**TWC-by-name — fixed with a static server group (2026-09-30).** The name could not be
+made to resolve internally: the connectors resolve `teamworkcloud.jetzero.aero` publicly to
+`3.30.120.80` (licproxy), the gc AD DNS (`172.30.11.31`/`172.30.1.251`) returns nothing for
+it, and the private answer on the Syndeia box was only a local `/etc/hosts` test entry
+(`172.30.1.228 teamworkcloud.jetzero.aero  # Temporarily point Syndeia ...`), not a DNS
+record. Rather than change DNS or the cert, `gc-teamworkcloud` (`...793`) was switched to a
+**static server group** (`gc-teamworkcloud-server-grp` `...821`, `dynamicDiscovery=false`,
+server `twc-server` `...820` -> `172.30.1.228`, bound to `aws-gc-app-con-grp`). With dynamic
+discovery off, the connector **ignores DNS and forwards to `172.30.1.228`** regardless of
+what the name resolves to. The client keeps using `teamworkcloud.jetzero.aero`, so the TLS
+cert (issued for that name) still validates. Same pattern as `gc-jz-lic`.
+
+**Static means brittle (same caveat as jz-lic):** if the TWC host IP ever changes, update
+the `twc-server` (`...820`) address - there is no DNS to fall back on. Route 53 private zone
+was ruled out by the owner; this static override is the ZPA-only equivalent.
 
 ### `gc-teamworkcloud` — split-horizon DNS is required (not yet done)
 Ports verified listening on `jetzeroteamworkcloud` (`172.30.1.228`): **3579** (MagicDraw/CATIA
