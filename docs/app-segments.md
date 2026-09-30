@@ -614,6 +614,48 @@ in an engineer group by launching the Capital client against the server, and rea
 ZPA Access Log: a 135 hit followed by a successful dynamic-port session = working; a 135
 hit with no follow-on session, or a follow-on that resets = the half-work case above.
 
+### `gc-syndeia` + Syndeia/RLM — engineering MBSE stack (2026-09-30)
+Published the Siemens/Intercax modeling stack for engineers. All hosts are in the TC VPC
+and reached via `zpa-connector-access-tc` (`sg-0e5f07e276529a6b6`), attached to the TWC and
+Syndeia ENIs (no per-host SG edits).
+
+| Segment | Host / target | Ports | Group |
+|---|---|---|---|
+| `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579/8111/8443/10002 | engineers |
+| `gc-syndeia` (`...818`) | `syndeia.gc.jetzero.aero` + `172.30.1.249` (`SyndeiaCloudWithRLM`) | TCP 9443 (Syndeia web), 5053 (RLM), 5055 (ISV intercax) | engineers |
+| `gc-syndeia-rlm-admin` (`...819`) | same host | TCP 5054 (RLM web admin) | `zpa-gc-admin` |
+| `gc-jz-lic` (`...806`) | `jz-lic` (static -> `172.30.1.62`) | FlexNet 27000/1101 already covered by all-TCP | engineers |
+
+**RLM is `172.30.1.249`, not `172.30.5.116`.** The address on the license sheet
+(`172.30.5.116`) is a **retired** interface — a standalone ENI tagged "Syndeia License MAC
+- OLD", currently detached (nothing listens there). Proof it moved: the active license
+(`/opt/rlm/.../...IHD-5669.lic`) is `HOST localhost 06acce12b089 5053`, and the Syndeia
+host's eth0 MAC is `06:ac:ce:12:b0:89` == the license hostid. So the RLM license is
+MAC-locked to and valid on `172.30.1.249`; `rlm`+`intercax` listen on 5053/5054/5055 there.
+Clients use `5053@172.30.1.249` (or `@syndeia.gc.jetzero.aero`). **Action for whoever owns
+Syndeia:** correct the `172.30.5.116` reference in the client/license docs; the old ENI can
+be cleaned up.
+
+**`gc-syndeia` and `gc-syndeia-rlm-admin` share the host FQDN/IP with disjoint ports**
+(9443/5053/5055 engineers vs 5054 admin) — the lgb-dfs1 two-segment pattern, so each is
+gated by its own group's rule.
+
+**FlexNet `jz-lic` (27000/1101) needed no new work** — `gc-jz-lic` (`...806`) already
+publishes all TCP/UDP to engineers via the static server group to `172.30.1.62`, where
+27000/1101 are open.
+
+**TWC-by-name is still the one open item (2026-09-30).** The IP path (`172.30.1.228`) is
+live now that the SG admits the connectors. The **name** path is not: the connectors
+resolve `teamworkcloud.jetzero.aero` publicly to `3.30.120.80` (licproxy). The private
+answer seen on the Syndeia box is a **local `/etc/hosts` test entry**
+(`172.30.1.228 teamworkcloud.jetzero.aero  # Temporarily point Syndeia ...`), NOT a DNS
+record - the gc AD DNS (`172.30.11.31`/`172.30.1.251`) returns nothing for that name, and
+the connectors only forward `gc.jetzero.aero` there. To make the name work over ZPA: add a
+resolver forward rule for `teamworkcloud.jetzero.aero` to whichever AD server actually holds
+the `jetzero.aero` zone, OR publish `teamworkcloud.gc.jetzero.aero -> 172.30.1.228` on the gc
+AD DNS + reissue the cert with that SAN. Until then, engineers use the IP (cert-name warning
+on the `:8443` webapp). Route 53 private zone was ruled out by the owner.
+
 ### `gc-teamworkcloud` — split-horizon DNS is required (not yet done)
 Ports verified listening on `jetzeroteamworkcloud` (`172.30.1.228`): **3579** (MagicDraw/CATIA
 desktop client API, plaintext), **10002** (same API over TLS), **8443** (web UI + auth

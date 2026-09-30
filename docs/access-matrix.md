@@ -1,6 +1,6 @@
 # ZPA access matrix
 
-**Generated 2026-09-28 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
+**Generated 2026-09-30 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
 — re-run the script instead.** For design rationale, shadowing traps and
 troubleshooting history see [app-segments.md](app-segments.md); this file answers only
 "what is published and who can reach it".
@@ -13,8 +13,8 @@ Later matches are listed as shadowed and have no effect.
 
 - **(`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin` OR `Grp-ZPA-External-GLPI`)** → `lgb-help-web`
 - **(`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`)** → `lgb-homies-web`
-- **(`NX_TC_Security` OR `Engineers_Security`)** → `gc-cadenas`, `gc-capital-essentials`, `gc-fsxtank0-smb`, `gc-jz-lic`, `gc-license-servers`, `gc-teamcenter`, `gc-teamworkcloud`
-- **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`, `gc-cadenas-admin-rdp`
+- **(`NX_TC_Security` OR `Engineers_Security`)** → `gc-cadenas`, `gc-capital-essentials`, `gc-fsxtank0-smb`, `gc-jz-lic`, `gc-license-servers`, `gc-syndeia`, `gc-teamcenter`, `gc-teamworkcloud`
+- **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`, `gc-cadenas-admin-rdp`, `gc-syndeia-rlm-admin`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
 - **(user `Chris Henderson (Chris.Henderson@jetzero.aero)` OR `zpa-lgb-admin`)** → `lgb-henderson-10-1-3-30-rdp`
 - **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-ad-smb`, `lgb-dfs1-smb`
@@ -38,6 +38,8 @@ Later matches are listed as shadowed and have no effect.
 | `gc-license-servers` (`...766`) | `tc-glo.gc.jetzero.aero`, `tc-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` | TCP 80, 443 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` | TCP 5000, 5001, 5050, 8080 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
+| `gc-syndeia` (`...818`) | `syndeia.gc.jetzero.aero`, `172.30.1.249` | TCP 5053, 5055, 9443 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
+| `gc-syndeia-rlm-admin` (`...819`) | `syndeia.gc.jetzero.aero`, `172.30.1.249` | TCP 5054 | `aws-gc-app-con-grp` | `gc-admin-zpa-segment-grp` | (`zpa-gc-admin`) |
 | `gc-teamcenter` (`...767`) | `acp.gc.jetzero.aero`, `sandbox.gc.jetzero.aero`, `prd.gc.jetzero.aero`, `dev1.gc.jetzero.aero` | TCP 80, 443, 3000, 4544, 8080 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero`, `172.30.1.228` | TCP 3579, 8111, 8443, 10002 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `lgb-ad-services` (`...755`) | `corp.jetzero.aero`, `lgb-dc1.corp.jetzero.aero` | TCP 53, 88, 135, 389, 445, 464; UDP 53, 88, 389, 464 | `lgb-pve-zpa-app-con-grp` | `lgb-zpa-segment-grp` | **all authenticated users** (no identity condition) |
