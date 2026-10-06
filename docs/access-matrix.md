@@ -49,7 +49,7 @@ Later matches are listed as shadowed and have no effect.
 | `LGB-DFS1-RDP` (`...739`) | `lgb-dfs1.corp.jetzero.aero`, `10.1.130.108` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-dfs1-smb` (`...761`) | `lgb-dfs1.corp.jetzero.aero` | TCP 445 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `lgb-help-web` (`...790`) | `help.corp.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-glpi-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin` OR `Grp-ZPA-External-GLPI`) |
-| `lgb-henderson-10-1-3-30-rdp` (`...813`) | `10.1.3.30` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-henderson-rdp-zpa-segment-grp` | (user `Chris Henderson (Chris.Henderson@jetzero.aero)` OR `zpa-lgb-admin`) |
+| `lgb-henderson-10-1-3-30-rdp` (`...813`) | `10.1.3.30` | TCP 3389; UDP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-henderson-rdp-zpa-segment-grp` | (user `Chris Henderson (Chris.Henderson@jetzero.aero)` OR `zpa-lgb-admin`) |
 | `lgb-homies-web` (`...800`) | `homies.jetzero.aero`, `10.1.130.60`, `*.homies.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-jzusers-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`) |
 | `lgb-pv-deb0-ssh` (`...798`) | `pv-deb0.corp.jetzero.aero`, `10.1.130.100` | TCP 22 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-pve-nodes-web` (`...797`) | `lgb-pve1.corp.jetzero.aero`, `lgb-pve2.corp.jetzero.aero` | TCP 8006 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |

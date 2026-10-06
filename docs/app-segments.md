@@ -967,7 +967,7 @@ email/UPN so it survives a rename.
 | Object | ID | Detail |
 |---|---|---|
 | Segment group | `lgb-henderson-rdp-zpa-segment-grp` | `...812` — holds LGB hosts Chris may RDP |
-| App segment | `lgb-henderson-10-1-3-30-rdp` | `...813` — `10.1.3.30` TCP **3389**, `lgb-zpa-server-grp` (`...752`), lgb-pve connectors (IP history: `10.1.10.181` -> `10.1.10.63` 2026-08-21 -> `10.1.3.30` 2026-09-28) |
+| App segment | `lgb-henderson-10-1-3-30-rdp` | `...813` — `10.1.3.30` TCP **3389** + UDP **3389** (UDP added 2026-10-06), `lgb-zpa-server-grp` (`...752`), lgb-pve connectors (IP history: `10.1.10.181` -> `10.1.10.63` 2026-08-21 -> `10.1.3.30` 2026-09-28) |
 | Access rule | `Allow lgb-henderson-rdp` | `...814` (order 12) — `APP_GROUP=...812` **AND** (`SAML objectidentifier = 9bab39e6…` **OR** `zpa-lgb-admin` group) |
 
 Published **by IP** — only an IP was supplied, and IP-only means no DNS dependency
@@ -988,6 +988,17 @@ RDP by an admin therefore proves the *network path* (connectors -> host -> 3389)
 - **The host firewall on `10.1.3.30` must admit the lgb connector addresses on
   3389.** Not testable from AWS.
 - Verify from Chris's ZCC client, then read the ZPA Access Log.
+
+**RDP-over-UDP (added 2026-10-06) — perf experiment.** Chris reported intermittent
+"drags to a halt" RDPing this host remotely over ZPA; a local LGB tester (no ZPA) saw no
+slowness, isolating the issue to the ZPA path or Chris's remote link (loss/jitter). RDP's
+**UDP transport** tolerates loss/jitter far better than TCP, so UDP 3389 was published
+alongside TCP 3389 so the Windows client can negotiate it. **For it to actually engage:**
+the RDP host's Windows Firewall must allow **"Remote Desktop - User Mode (UDP-In)"** on 3389
+from the lgb connectors, and RDP UDP transport must be enabled on the host (default; GPO
+"Select RDP transport protocols" = Use both TCP and UDP). Verify in the mstsc connection
+bar (signal icon shows UDP) or it silently falls back to TCP (no harm). Zero blast radius -
+Chris's dedicated single-user segment.
 
 **Scope note:** this is deliberately a one-off exception. A second host for Chris goes
 in `...812`; a second *user* for this host needs its own rule. Per-user gates do not
