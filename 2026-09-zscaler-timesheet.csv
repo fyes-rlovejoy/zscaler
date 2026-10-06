@@ -1,0 +1,6 @@
+"Date","Hours","Category","Description"
+"2026-09-02","2.5","Access Control","Root-caused the LGB trusted-network flapping on iOS (ZPA-published anti-spoof host feedback loop under match-ANY); guided the match-ANY->ALL fix and documented the gotcha."
+"2026-09-28","0.5","App Publishing","Updated Chris Henderson's single-user RDP segment IP to 10.1.3.30 (rename + verify; gate and ON_NET preserved)."
+"2026-09-30","2.5","Docs & Ops","Audited the engineering MBSE stack (TWC/Syndeia/RLM/jz-lic/licproxy) for ZPA: existing segments, target SGs, DNS; SSM investigation of the Syndeia/RLM host; confirmed the RLM address (172.30.1.249) and MAC-locked license, flagged the stale 172.30.5.116."
+"2026-09-30","2.0","App Publishing","Published Syndeia Cloud (9443) + RLM (5053/5055 engineers, 5054 admin); attached the reusable connector SG to the Syndeia ENI; verified bindings."
+"2026-09-30","1.5","App Publishing","Unblocked Teamwork Cloud (attached connector SG - its own SG rules were empty) and fixed TWC-by-name with a static server group (no DNS/cert change)."
