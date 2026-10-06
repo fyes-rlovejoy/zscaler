@@ -12,7 +12,7 @@ back to ZPA. Set up 2026-08-20.
 | ZPA app-segment `ON_NET` flips (12 LGB segments) | **Done** — verified live: 12 ON_NET, 0 NEVER |
 | `gc-portal-web` TCP 5001 | **Done** — live ports 5000/5001/5050/8080, stays `NEVER` |
 | ZCC Trusted Network `LGB-Corp` | **Done** (per the operator who set it up) |
-| ZIA licensing | **Resolved 2026-08-20: ZPA-only.** ZIA provisioned (Entra SSO app exists) but not in use -> set ZIA action **None** in all states. |
+| ZIA licensing | **UNDER REVIEW (reopened 2026-10-06).** Earlier believed ZPA-only, but ZIA appears to be present/active (the Default profile forwards ZIA = Tunnel / Enforce Proxy, not None - a ZIA-less tenant would show None). Not verifiable from the ZPA config API. The LGB profile MATCHES the Default (ZIA = Tunnel), so ZIA forwarding was NOT disabled - no breakage. If ZIA is confirmed active, the Z-Tunnel version governs internet-traffic throughput (see note below). |
 | ZCC Forwarding Profile `LGB-ZPA-ONNET` | **Done** — mirrors Default + LGB trusted-network criteria. |
 | ZCC App Profile `JZ` (Windows) | **Done + validated 2026-08-20** — Default-clone at Rule Order 1, forwarding profile = `LGB-ZPA-ONNET`. **Verified working for a test user on the LGB LAN** (lgb-* resolve to 10.1.x / bypassed; gc-* still tunneled). |
 | **Fleet rollout** | **TODO** — broaden `JZ` from the test user to all (Users/Groups = None = catch-all), or an LGB group. |
@@ -141,8 +141,10 @@ use) → Edit.** Assign **`LGB-Corp`** as the On-Trusted-Network condition, then
   test-it-on-its-own modernization.
 
 **Forwarding Profile Action — ZIA: match the Default, don't change it.** Tenant is
-**ZPA-only**, so nothing rides the ZIA action — changing it (e.g. to `None`) only adds a
-needless diff from the known-good Default. The guiding principle for the whole profile:
+ZIA **appears to be present after all** (reopened 2026-10-06 - the Default forwards ZIA, not
+None). Either way the rule is the same: **match the Default's ZIA action, don't change it** -
+that keeps ZIA forwarding intact if it is in use, and is harmless if it is not. The guiding
+principle for the whole profile:
 **mirror the Default exactly; the one deliberate change is the Trusted Network Criteria
 the Default lacks.** (The Default's ZIA, for reference: On-Trusted `Tunnel` /
 Z-Tunnel 1.0, VPN-Trusted `Enforce Proxy`, Off-Trusted same-as-on-trusted = `Tunnel`.)
@@ -175,8 +177,10 @@ Viewed the read-only **Default** forwarding profile. Findings:
   device on the Default profile is **always off-trusted → ON_NET never bypasses.** The
   global `LGB-Corp` trusted network (Administration -> Trusted Networks) is **not** wired
   into this profile. This is the missing piece — not any ZPA-action setting.
-- Driver: **Packet Filter-Based**, **Z-Tunnel 1.0**. ZIA On-Trusted: Tunnel (moot,
-  ZPA-only).
+- Driver: **Packet Filter-Based**, **Z-Tunnel 1.0**. ZIA On-Trusted: Tunnel.
+  NOTE (2026-10-06): if ZIA is active (now believed so), **Z-Tunnel 1.0 throttles internet
+  throughput** - Z-Tunnel 2.0 (DTLS/UDP 443, larger MTU) is the fix for slow internet via
+  ZIA. Does not affect ZPA-app throughput (that's the connector path). Test per-machine.
 
 **Decisive check:** on a machine physically at LGB, does ZCC show **On Trusted
 Network**? If **no** (expected, given the empty criteria), do the fix below. If somehow
@@ -195,8 +199,8 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
    - **ZPA**: On-Trusted **Tunnel**, VPN-Trusted **Same as On-Trusted** (Tunnel),
      Off-Trusted **Same as On-Trusted** (Tunnel) — mirrors Default.
    - ZIA: **match the Default exactly** (On-Trusted `Tunnel` / Z-Tunnel 1.0,
-     VPN-Trusted `Enforce Proxy`, Off-Trusted same-as-on-trusted). Moot under ZPA-only;
-     don't diverge from Default.
+     VPN-Trusted `Enforce Proxy`, Off-Trusted same-as-on-trusted). Match Default; don't
+     diverge (keeps ZIA forwarding intact if ZIA is in use - now believed so).
    - Trusted Network Evaluation (**deviates from Default, decided 2026-08-20**):
      Evaluate against All Default Route Adapters **ON**, Enable Split VPN-Trusted
      Network **OFF**, Skip Trusted Criteria match for VPN Adapters **ON**. Rationale:
@@ -206,7 +210,7 @@ Network**? If **no** (expected, given the empty criteria), do the fix below. If 
 **Complete deviation set from Default — nothing else changes:** (1) profile name,
 (2) the two Trusted Network Criteria conditions added, (3) Evaluate-all-adapters ON,
 (4) Skip-VPN-adapters ON. Every other field is a byte-for-byte copy of the Default
-(driver Packet Filter-Based; all ZPA actions Tunnel; ZIA left as-is, moot under ZPA-only).
+(driver Packet Filter-Based; all ZPA actions Tunnel; ZIA left matching Default - NOT disabled, which matters since ZIA now appears to be active).
    - **Save.**
 2. **Assign it: Administration -> App Profiles -> (each App Profile LGB users fall under,
    per OS) -> Forwarding Profile = `LGB-ZPA-ONNET` -> Save.** A profile no App Profile
