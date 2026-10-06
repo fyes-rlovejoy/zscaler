@@ -614,6 +614,43 @@ in an engineer group by launching the Capital client against the server, and rea
 ZPA Access Log: a 135 hit followed by a successful dynamic-port session = working; a 135
 hit with no follow-on session, or a follow-on that resets = the half-work case above.
 
+### `gc-pointwise-licproxy` — Cadence/Pointwise license proxy (2026-10-06)
+Jessica Aftosmis (Mac) needed Pointwise to reach the Cadence license proxy at
+`lp.jetzero.us` over ZPA; published for **engineers** (NX_TC_Security OR Engineers_Security).
+
+| Object | ID | Detail |
+|---|---|---|
+| Server | `licproxy-lp` | `...822` — `172.30.0.122` (instance `licproxy`, Cadence License Proxy 24.01, TC VPC) |
+| Server group | `gc-licproxy-server-grp` | `...823` — **`dynamicDiscovery=false`**, bound to `aws-gc-app-con-grp` |
+| App segment | `gc-pointwise-licproxy` | `...824` — `lp.jetzero.us` TCP **6800-6820**, in `gc-engineers-zpa-segment-grp` |
+
+**Whole 6800-6820 range, not just 6800** — the proxy takes the first connection on 6800
+then hands each client off to a worker port (6801-6808 today), so every port must be in the
+segment.
+
+**Static server group solves the DNS problem (no Route 53).** `lp.jetzero.us` is a public
+CNAME to the licproxy **public** IP `3.30.120.80`; from general-vpc the connectors would
+resolve it publicly and the traffic would hairpin out the NAT and be dropped by the proxy
+firewall. With `dynamicDiscovery=false` the connector **ignores DNS and forwards to
+`172.30.0.122`** (private). Same pattern as `gc-jz-lic` / `gc-teamworkcloud`. The planned
+Route 53 private hosted zone was therefore **not** created.
+
+**AWS SG change applied:** `licproxy-public-sg` (`sg-09569dc1cbb701c4e`) gained TCP 6800-6820
+from the connector `/28`s (`sgr-01e29d7ffb2b5fff0` = `172.32.10.192/28`,
+`sgr-075b49924f962b80a` = `172.32.10.208/28`). Done as an explicit targeted rule rather than
+attaching the all-ports reusable SG, because licproxy is the one public-facing host and
+minimal ingress is preferable there. (CIDR not source-SG: SG refs don't traverse the TGW.)
+
+**Client side (not ZPA - for the Mac user):** set `CDS_LIC_FILE=6800@lp.jetzero.us` (and
+`launchctl setenv` for Finder/Dock-launched apps), remove the old `5080@jz-lic` /
+`JZeroServer`, and have ZCC signed in with ZPA on and the old OpenVPN profile off. The proxy
+logs each request (`journalctl -u licproxy -f`); a working path shows `Init2 ... from
+172.32.10.x`. The `LMC-021038 cannot read reply` error with nothing in the log = not reaching
+the proxy (check segment range, DNS/static-group, then the SG rule).
+
+**Static means brittle:** if the licproxy IP changes, update `licproxy-lp` (`...822`); no DNS
+fallback.
+
 ### `gc-syndeia` + Syndeia/RLM — engineering MBSE stack (2026-09-30)
 Published the Siemens/Intercax modeling stack for engineers. All hosts are in the TC VPC
 and reached via `zpa-connector-access-tc` (`sg-0e5f07e276529a6b6`), attached to the TWC and
