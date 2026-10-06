@@ -989,16 +989,20 @@ RDP by an admin therefore proves the *network path* (connectors -> host -> 3389)
   3389.** Not testable from AWS.
 - Verify from Chris's ZCC client, then read the ZPA Access Log.
 
-**RDP-over-UDP (added 2026-10-06) — perf experiment.** Chris reported intermittent
-"drags to a halt" RDPing this host remotely over ZPA; a local LGB tester (no ZPA) saw no
-slowness, isolating the issue to the ZPA path or Chris's remote link (loss/jitter). RDP's
-**UDP transport** tolerates loss/jitter far better than TCP, so UDP 3389 was published
-alongside TCP 3389 so the Windows client can negotiate it. **For it to actually engage:**
-the RDP host's Windows Firewall must allow **"Remote Desktop - User Mode (UDP-In)"** on 3389
-from the lgb connectors, and RDP UDP transport must be enabled on the host (default; GPO
-"Select RDP transport protocols" = Use both TCP and UDP). Verify in the mstsc connection
-bar (signal icon shows UDP) or it silently falls back to TCP (no harm). Zero blast radius -
-Chris's dedicated single-user segment.
+**RDP-over-UDP (added 2026-10-06) — RESOLVED the intermittent drag.** Chris reported
+intermittent "drags to a halt" RDPing this host remotely over ZPA; a local LGB tester (no
+ZPA) saw no slowness, isolating the issue to the ZPA path / Chris's remote link
+(loss/jitter). RDP's **UDP transport** tolerates loss/jitter far better than TCP, so UDP
+3389 was published alongside TCP 3389. **Confirmed 2026-10-06:** with UDP added, Chris's
+RDP quality went from **Poor to Good with UDP enabled** - issue resolved. Root cause was
+loss/jitter on the remote ZPA path, which TCP handled poorly.
+
+**Pattern for other RDP segments:** every other RDP segment here is **TCP 3389 only**
+(gc-admin-rdp-ssh/byname, aws-gc-utility-win0-rdp, lgb-dc1-rdp, LGB-DFS1-RDP,
+lgb-winutil0-rdp, gc-cadenas-admin-rdp). Remote users on variable links would benefit from
+UDP 3389 on those too - worth adding if anyone else reports RDP drag. UDP engagement needs
+the host's "Remote Desktop - User Mode (UDP-In)" firewall rule allowed from the connectors;
+otherwise it silently falls back to TCP (no harm).
 
 **Scope note:** this is deliberately a one-off exception. A second host for Chris goes
 in `...812`; a second *user* for this host needs its own rule. Per-user gates do not
