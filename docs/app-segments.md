@@ -651,6 +651,30 @@ the proxy (check segment range, DNS/static-group, then the SG rule).
 **Static means brittle:** if the licproxy IP changes, update `licproxy-lp` (`...822`); no DNS
 fallback.
 
+
+**DIAGNOSTIC WIDENING (2026-10-15) — Pointwise still errored "cannot read reply from the
+license agent" (LMC-021038) after the client connects.** That error = the TCP port was
+reachable but the license handshake didn't complete, which is usually NOT a missing-port
+problem. Temporarily widened to isolate it:
+- Segment `...824` opened to **all TCP+UDP**, and **`172.30.0.122` added as a domainName**
+  alongside `lp.jetzero.us` (so a handshake that references the server's bare IP is also
+  intercepted, not just the name). `zpa-connector-access-tc` attached to the licproxy ENI
+  so the SG permits the wider range.
+- **Tighten back** to TCP 6800-6820 and name-only once the needed ports/behaviour are known.
+  Note the all-ports exact-IP `172.30.0.122` currently shadows `gc-admin-rdp-ssh` for that
+  host (admin SSH-by-IP to licproxy routes via the engineers segment while this is in place).
+
+**If it STILL fails after this, it is not ZPA ports — prime suspects, in order:**
+1. **MTU/MSS in the tunnel.** "Connects but can't read the reply" is the classic signature
+   of the license reply packet being too large for the reduced tunnel MTU and getting
+   dropped. Test: lower the Mac's MTU, or clamp MSS on the path.
+2. **The Cadence License Proxy's upstream.** `licproxy` is a *proxy* - it forwards to a real
+   Cadence license backend (Supercritical/Cadence). If that upstream is unreachable or the
+   CLP isn't configured for this client, the client connects but gets no license reply.
+   licproxy is **not SSM-managed**, so this needs someone with SSH to it to check the CLP
+   logs/config and upstream reachability.
+3. **Client config** - `CDS_LIC_FILE=6800@lp.jetzero.us` actually in effect (launchctl), old
+   `5080@jz-lic` removed, ZCC on ZPA.
 ### `gc-syndeia` + Syndeia/RLM — engineering MBSE stack (2026-09-30)
 Published the Siemens/Intercax modeling stack for engineers. All hosts are in the TC VPC
 and reached via `zpa-connector-access-tc` (`sg-0e5f07e276529a6b6`), attached to the TWC and
