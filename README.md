@@ -112,6 +112,7 @@ See [`docs/deployment.md`](docs/deployment.md) for the full runbook and
   - **lgb**: per-app (zero-trust) — `lgb-pve0` (`10.1.2.20`/`lgb-pve0.corp.jetzero.aero`, SSH/HTTP/HTTPS); broad subnet intentionally skipped
   - Cleanup: deleted orphaned `*.jetzero.aero` sample objects; removed unused `AWS`/`Sophos` placeholder connector groups + keys
 - [x] **2026-07-29 additions** — `lgb-help-web` (GLPI), `gc-map-web`, `gc-ctb-web`, `gc-teamworkcloud`; DFS/SMB split into `lgb-dfs-zpa-segment-grp` with a staged JZUsers/DFSAccess rule
+- [x] **lzgc landing zone (us-gov-east-1, acct `702620510598`), 2026-11-10** — connector group `aws-lzgc-zpa-app-con-grp` (`72058199628316825`), key `aws-lzgc-zpa-app-con-key` (`3489`); Terraform-built `gc-azpavpnp001/002` enrolled manually, both AUTHENTICATED. No apps yet. See [lzgc-connectors.md](docs/lzgc-connectors.md)
 - [ ] **SG ingress for map + Teamwork Cloud** — two `authorize-security-group-ingress` calls, see [app-segments.md](docs/app-segments.md#sg-changes-still-needed-for-map--ctb--teamwork-cloud-2026-07-29)
 - [ ] **Split-horizon DNS for `teamworkcloud.jetzero.aero`** — resolves to the public `licproxy` IP from the connectors; needs a Route 53 private hosted zone → `172.30.1.228`
 - [ ] **Admin-vs-user access** (group-based policy) — wire the Entra `groups` SAML claim when ready; restrict `lgb-pve0` if it's admin-only

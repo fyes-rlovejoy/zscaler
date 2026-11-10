@@ -1,6 +1,6 @@
 # ZPA access matrix
 
-**Generated 2026-10-15 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
+**Generated 2026-11-10 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
 — re-run the script instead.** For design rationale, shadowing traps and
 troubleshooting history see [app-segments.md](app-segments.md); this file answers only
 "what is published and who can reach it".
@@ -37,7 +37,7 @@ Later matches are listed as shadowed and have no effect.
 | `gc-jz-lic` (`...806`) | `jz-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-license-servers` (`...766`) | `tc-glo.gc.jetzero.aero`, `tc-lic.gc.jetzero.aero` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-map-web` (`...791`) | `map.gc.jetzero.aero` | TCP 80, 443 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
-| `gc-pointwise-licproxy` (`...824`) | `lp.jetzero.us`, `172.30.0.122` | TCP 1-65535; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
+| `gc-pointwise-licproxy` (`...824`) | `lp.jetzero.us` | TCP 6800-6820; UDP 1-65535 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-portal-web` (`...802`) | `portal.gc.jetzero.aero` | TCP 5000, 5001, 5050, 8080 | `aws-gc-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 | `gc-syndeia` (`...818`) | `syndeia.gc.jetzero.aero`, `172.30.1.249` | TCP 5053, 5055, 9443 | `aws-gc-app-con-grp` | `gc-engineers-zpa-segment-grp` | (`NX_TC_Security` OR `Engineers_Security`) |
 | `gc-syndeia-rlm-admin` (`...819`) | `syndeia.gc.jetzero.aero`, `172.30.1.249` | TCP 5054 | `aws-gc-app-con-grp` | `gc-admin-zpa-segment-grp` | (`zpa-gc-admin`) |
