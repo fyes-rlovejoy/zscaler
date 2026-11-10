@@ -34,8 +34,36 @@ Enrolled and verified 2026-11-10: both `ZPN_STATUS_AUTHENTICATED`, v26.55.8.
 | Connector group | `aws-lzgc-zpa-app-con-grp` (Virginia, versionProfile Default/0, upgrade Mon 07:00) | `72058199628316825` |
 | Provisioning key | `aws-lzgc-zpa-app-con-key` (maxUsage 1000, enrollment cert 2875) | `3489` |
 
-No server groups / app segments / access rules yet; the group carries no apps
-until something is published to it.
+| Server group | `aws-lzgc-zpa-server-grp` (dynamicDiscovery, -> `aws-lzgc-zpa-app-con-grp`) | `72058199628316828` |
+| App segment | `lzgc-awg-web`: `awg.jetzero.us` TCP 443, in `jz-all-users-zpa-segment-grp` (`...764`, open rule `...771`) | `72058199628316829` |
+
+## Published apps
+
+### AWG (new) — `awg.jetzero.us` (2026-11-10)
+
+| Item | Value |
+|---|---|
+| Account / region | `702632938138` / `us-gov-east-1`, VPC `jz-gov-genserv-prod-usge1-workload-vpc` `vpc-00e35e765df6172cc` (`172.24.128.0/23`) |
+| DNS | `awg.jetzero.us` CNAME -> `jz-gov-prod-uge1-awg-app-nlb-fe1a63dc345529d0.elb.us-gov-east-1.amazonaws.com` (`172.24.128.203`, `172.24.129.233`) |
+| NLB | internal, **TCP 443 -> instance TCP 80** (pass-through, no TLS), no NLB SG, `preserve_client_ip=true` |
+| Target | ASG `jz-gov-prod-uge1-awg-app-asg`, `i-0be3c3b8b93fbd3b1` `172.24.128.14`, SG `jz-gov-prod-uge1-awg-app-sg` `sg-09bc2922823b44e32` |
+| Access | all authenticated users (`jz-all-users`) |
+
+The old AWG (`awg-web` `172.32.8.199` behind public `awg-alb`, acct `341370882819`
+us-gov-west-1) is a different server and is not published through ZPA.
+
+**Source IP the target sees** = the connector's private IP (NLB preserves the
+client IP, and over ZPA the client is the connector): `172.24.0.216` or
+`172.24.1.17`. The SG must therefore allow **TCP 80 from `172.24.0.192/26` and
+`172.24.1.0/26`** — the NLB forwards to :80, so 80, not 443.
+
+Blockers (AWG side is IaC, owned elsewhere — no direct AWS edits):
+- [ ] SG ingress TCP 80 from the two connector /26s (today only `172.24.128.0/23`).
+      Verified 2026-11-10: TCP from the connector VPC to NLB:443 and instance:80 fails.
+- [ ] TLS: NLB is plain TCP pass-through to an HTTP :80 backend, so
+      `https://awg.jetzero.us` fails the handshake. Needs an NLB TLS listener with an
+      ACM cert for `awg.jetzero.us`, or HTTPS on the instance. Until then test with
+      `http://awg.jetzero.us:443/` (current backend is a Python SimpleHTTP test page).
 
 ## Why they weren't enrolled
 
@@ -94,6 +122,4 @@ install the CLI first (the existing user-data already curls from S3).
 - [ ] Store the provisioning key in SSM `/zscaler/zpa/provisioning-key`
       (SecureString) in `702620510598`/`us-gov-east-1` for the Terraform owner.
 - [ ] Hand the user-data snippet above to the Terraform owner.
-- [ ] Decide what lzgc publishes (server group bound to
-      `aws-lzgc-zpa-app-con-grp`, segment group, app segments, access rule) and
-      open target SGs to the connector subnets `172.24.0.192/26`, `172.24.1.0/26`.
+- [x] First lzgc app: AWG (`awg.jetzero.us`), see Published apps. Further apps reuse `aws-lzgc-zpa-server-grp`.

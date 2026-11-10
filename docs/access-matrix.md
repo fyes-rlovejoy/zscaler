@@ -17,7 +17,7 @@ Later matches are listed as shadowed and have no effect.
 - **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`, `gc-cadenas-admin-rdp`, `gc-syndeia-rlm-admin`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
 - **(user `Chris Henderson (Chris.Henderson@jetzero.aero)` OR `zpa-lgb-admin`)** → `lgb-henderson-10-1-3-30-rdp`
-- **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-ad-smb`, `lgb-dfs1-smb`
+- **all authenticated users (no identity condition)** → `aws-lz-zpa-app-segment-subnet`, `gc-ad-services`, `gc-ctb-dev-web`, `gc-ctb-web`, `gc-map-web`, `gc-portal-web`, `lgb-ad-services`, `lgb-corp-ad-smb`, `lgb-dfs1-smb`, `lzgc-awg-web`
 
 ## Service matrix
 
@@ -55,6 +55,7 @@ Later matches are listed as shadowed and have no effect.
 | `lgb-pve-nodes-web` (`...797`) | `lgb-pve1.corp.jetzero.aero`, `lgb-pve2.corp.jetzero.aero` | TCP 8006 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-pve0` (`...753`) | `lgb-pve0.corp.jetzero.aero`, `10.1.2.20` | TCP 22, 80, 443, 8006 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-winutil0-rdp` (`...774`) | `lgb-winutil0.corp.jetzero.aero` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
+| `lzgc-awg-web` (`...829`) | `awg.jetzero.us` | TCP 443 | `aws-lzgc-zpa-app-con-grp` | `jz-all-users-zpa-segment-grp` | **all authenticated users** (no identity condition) |
 
 ## Shadowed (inert) rules
 
@@ -75,6 +76,7 @@ can reach them — including external-user accounts.
 - `lgb-ad-services` (`lgb-zpa-segment-grp`)
 - `lgb-corp-ad-smb` (`lgb-dfs-zpa-segment-grp`)
 - `lgb-dfs1-smb` (`lgb-dfs-zpa-segment-grp`)
+- `lzgc-awg-web` (`jz-all-users-zpa-segment-grp`)
 
 ## Rules that apply to every service
 
