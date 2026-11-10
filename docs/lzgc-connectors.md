@@ -44,7 +44,7 @@ Enrolled and verified 2026-11-10: both `ZPN_STATUS_AUTHENTICATED`, v26.55.8.
 | Item | Value |
 |---|---|
 | Account / region | `702632938138` / `us-gov-east-1`, VPC `jz-gov-genserv-prod-usge1-workload-vpc` `vpc-00e35e765df6172cc` (`172.24.128.0/23`) |
-| DNS | `awg.jetzero.us` CNAME -> `jz-gov-prod-uge1-awg-app-nlb-fe1a63dc345529d0.elb.us-gov-east-1.amazonaws.com` (`172.24.128.203`, `172.24.129.233`) |
+| DNS | public zone `jetzero.us` lives in the ORIGINAL GovCloud acct `341370882819` (Route 53 `Z06378353SEMDDH8XJ5HR`); `awg.jetzero.us` CNAME -> `jz-gov-prod-uge1-awg-app-nlb-fe1a63dc345529d0.elb.us-gov-east-1.amazonaws.com` (`172.24.128.203`, `172.24.129.233`) |
 | NLB | internal, **TCP 443 -> instance TCP 80** (pass-through, no TLS), no NLB SG, `preserve_client_ip=true` |
 | Target | ASG `jz-gov-prod-uge1-awg-app-asg`, `i-0be3c3b8b93fbd3b1` `172.24.128.14`, SG `jz-gov-prod-uge1-awg-app-sg` `sg-09bc2922823b44e32` |
 | Access | all authenticated users (`jz-all-users`) |
@@ -66,7 +66,8 @@ Blockers (AWG side is IaC, owned elsewhere — no direct AWS edits):
       and instance:80 fails today.
 - [ ] TLS: NLB is plain TCP pass-through to an HTTP :80 backend, so
       `https://awg.jetzero.us` fails the handshake. Needs an NLB TLS listener with an
-      ACM cert for `awg.jetzero.us`, or HTTPS on the instance. Until then test with
+      ACM cert for `awg.jetzero.us` (DNS validation record must be added by hand in the
+      341370882819 zone; ACM can't do it cross-account), or HTTPS on the instance. Until then test with
       `http://awg.jetzero.us:443/` (current backend is a Python SimpleHTTP test page).
 
 ## Why they weren't enrolled
