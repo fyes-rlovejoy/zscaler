@@ -119,7 +119,10 @@ install the CLI first (the existing user-data already curls from S3).
 
 ## Open items
 
-- [ ] Store the provisioning key in SSM `/zscaler/zpa/provisioning-key`
-      (SecureString) in `702620510598`/`us-gov-east-1` for the Terraform owner.
+- [ ] Provisioning key -> Secrets Manager `zscaler/zpa/aws-lzgc-provisioning-key`
+      (`702620510598`/`us-gov-east-1`). Org SCP `p-exg3nko3` explicitly denies
+      `secretsmanager:CreateSecret` to the platform-admin SSO role, so the IaC team
+      must create it (placeholder value + ignore_changes), then the value is set
+      with put-secret-value. Memo to IaC team: https://claude.ai/artifact/GfVsEivDpRWgLyoA6nfpWm
 - [ ] Hand the user-data snippet above to the Terraform owner.
 - [x] First lzgc app: AWG (`awg.jetzero.us`), see Published apps. Further apps reuse `aws-lzgc-zpa-server-grp`.
