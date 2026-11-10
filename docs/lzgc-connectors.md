@@ -58,8 +58,11 @@ client IP, and over ZPA the client is the connector): `172.24.0.216` or
 `172.24.1.0/26`** — the NLB forwards to :80, so 80, not 443.
 
 Blockers (AWG side is IaC, owned elsewhere — no direct AWS edits):
-- [ ] SG ingress TCP 80 from the two connector /26s (today only `172.24.128.0/23`).
-      Verified 2026-11-10: TCP from the connector VPC to NLB:443 and instance:80 fails.
+- [ ] **Chosen fix:** turn OFF `preserve_client_ip` on target group
+      `jz-gov-prod-uge1-awg-app-nlb`. Source then = NLB IPs (in `172.24.128.0/23`,
+      already allowed on :80), so no SG change. Fallback: SG ingress TCP 80 from the
+      two connector /26s. Verified 2026-11-10: TCP from the connector VPC to NLB:443
+      and instance:80 fails today.
 - [ ] TLS: NLB is plain TCP pass-through to an HTTP :80 backend, so
       `https://awg.jetzero.us` fails the handshake. Needs an NLB TLS listener with an
       ACM cert for `awg.jetzero.us`, or HTTPS on the instance. Until then test with
@@ -122,7 +125,7 @@ install the CLI first (the existing user-data already curls from S3).
 - [ ] Provisioning key -> Secrets Manager `zscaler/zpa/aws-lzgc-provisioning-key`
       (`702620510598`/`us-gov-east-1`). Org SCP `p-exg3nko3` explicitly denies
       `secretsmanager:CreateSecret` to the platform-admin SSO role, so the IaC team
-      must create it (placeholder value + ignore_changes), then the value is set
-      with put-secret-value. Memo to IaC team: https://claude.ai/artifact/GfVsEivDpRWgLyoA6nfpWm
+      must create it (placeholder value + ignore_changes), then Rob sets the value
+      with put-secret-value (asked IaC to allow PutSecretValue for jz-gov-platform-admin). Memo to IaC team: https://claude.ai/artifact/GfVsEivDpRWgLyoA6nfpWm
 - [ ] Hand the user-data snippet above to the Terraform owner.
 - [x] First lzgc app: AWG (`awg.jetzero.us`), see Published apps. Further apps reuse `aws-lzgc-zpa-server-grp`.
