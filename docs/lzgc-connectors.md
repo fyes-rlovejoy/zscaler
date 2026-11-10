@@ -58,10 +58,11 @@ client IP, and over ZPA the client is the connector): `172.24.0.216` or
 `172.24.1.0/26`** — the NLB forwards to :80, so 80, not 443.
 
 Blockers (AWG side is IaC, owned elsewhere — no direct AWS edits):
-- [ ] Connectors -> AWG :80 blocked by SG. **Decision (Rob): keep `preserve_client_ip` ON**
-      and have IaC add SG ingress TCP 80 from `172.24.0.192/26` + `172.24.1.0/26`
-      to `sg-09bc2922823b44e32`. Standing policy: give the connectors explicit SG access
-      to whatever each published app needs (prefix list suggested). Verified 2026-11-10: TCP from the connector VPC to NLB:443
+- [ ] Connectors -> AWG :80 blocked by SG. Memo offers IaC team two options, no
+      preference (Rob's call): (A) SG ingress TCP 80 from `172.24.0.192/26` +
+      `172.24.1.0/26` on `sg-09bc2922823b44e32`, preserve_client_ip stays on; (B) turn
+      OFF `preserve_client_ip` on target group `jz-gov-prod-uge1-awg-app-nlb` -> source
+      = NLB IPs, already allowed on :80. Verified 2026-11-10: TCP from the connector VPC to NLB:443
       and instance:80 fails today.
 - [ ] TLS: NLB is plain TCP pass-through to an HTTP :80 backend, so
       `https://awg.jetzero.us` fails the handshake. Needs an NLB TLS listener with an
