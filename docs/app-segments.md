@@ -68,8 +68,9 @@ group was created for these apps.
 | Access rule | `Allow lgb-zpa-segment-grp` | `72058199628316754` | ALLOW to all authenticated users — now covers **`lgb-ad-services` only** (see the group move below) |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp` | `72058199628316795` | ALLOW **open** — deliberately all-auth during the DFS rollout |
 | Access rule | `Allow lgb-dfs-zpa-segment-grp - groups` | `72058199628316796` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `Grp-ZPA-LGB-DFSAccess` — staged, **inert** until the open rule above is deleted |
-| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01). Now holds **`lgb-homies-web` only** (GLPI moved out 2026-08-11) |
+| Segment group | `lgb-jzusers-zpa-segment-grp` | `72058199628316799` | lgb apps for any JZ user — **born gated** (2026-08-01). Holds **`lgb-homies-web`** and **`lgb-chat-web`** (GLPI moved out 2026-08-11) |
 | App segment | `lgb-homies-web` | `72058199628316800` | `homies.jetzero.aero` + `*.homies.jetzero.aero` + `10.1.130.60` TCP **80/443** — resolved by the lgb DNS servers (not a `corp.` name) |
+| App segment | `lgb-chat-web` | `72058199628316830` | `chat.corp.jetzero.aero` TCP **80/443**, `bypassType: ON_NET` — chat app for all JZ users (2026-11-13). Exact FQDN, so it shadows the `*.corp.jetzero.aero` wildcard for this host (AD/SMB ports no longer apply to `chat`) |
 | Access rule | `Allow lgb-jzusers-zpa-segment-grp` | `72058199628316801` | ALLOW to `Grp-ZPA-Access-JZUsers` **OR** `zpa-lgb-admin` — **enforced, not staged** |
 
 ### GLPI split into its own segment group for external users (2026-08-11)
