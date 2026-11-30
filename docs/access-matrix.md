@@ -1,6 +1,6 @@
 # ZPA access matrix
 
-**Generated 2026-11-13 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
+**Generated 2026-11-30 by `scripts/zpa-access-matrix.py` from live ZPA state. Do not hand-edit
 — re-run the script instead.** For design rationale, shadowing traps and
 troubleshooting history see [app-segments.md](app-segments.md); this file answers only
 "what is published and who can reach it".
@@ -12,7 +12,7 @@ Later matches are listed as shadowed and have no effect.
 ## Who can reach what
 
 - **(`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin` OR `Grp-ZPA-External-GLPI`)** → `lgb-help-web`
-- **(`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`)** → `lgb-chat-web`, `lgb-homies-web`
+- **(`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`)** → `lgb-chat-web`, `lgb-facilities-web`, `lgb-homies-web`
 - **(`NX_TC_Security` OR `Engineers_Security`)** → `gc-cadenas`, `gc-capital-essentials`, `gc-fsxtank0-smb`, `gc-jz-lic`, `gc-license-servers`, `gc-pointwise-licproxy`, `gc-syndeia`, `gc-teamcenter`, `gc-teamworkcloud`
 - **(`zpa-gc-admin`)** → `aws-gc-utility-win0-rdp`, `gc-admin-rdp-ssh`, `gc-admin-rdp-ssh-byname`, `gc-cadenas-admin-rdp`, `gc-syndeia-rlm-admin`
 - **(`zpa-lgb-admin`)** → `LGB-DFS1-RDP`, `lgb-dc1-rdp`, `lgb-pv-deb0-ssh`, `lgb-pve-nodes-web`, `lgb-pve0`, `lgb-winutil0-rdp`
@@ -49,6 +49,7 @@ Later matches are listed as shadowed and have no effect.
 | `lgb-dc1-rdp` (`...760`) | `10.1.130.10`, `lgb-dc1.corp.jetzero.aero` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `LGB-DFS1-RDP` (`...739`) | `lgb-dfs1.corp.jetzero.aero`, `10.1.130.108` | TCP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-admin-zpa-segment-grp` | (`zpa-lgb-admin`) |
 | `lgb-dfs1-smb` (`...761`) | `lgb-dfs1.corp.jetzero.aero` | TCP 445 | `lgb-pve-zpa-app-con-grp` | `lgb-dfs-zpa-segment-grp` | **all authenticated users** (no identity condition) |
+| `lgb-facilities-web` (`...831`) | `facilities.corp.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-jzusers-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`) |
 | `lgb-help-web` (`...790`) | `help.corp.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-glpi-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin` OR `Grp-ZPA-External-GLPI`) |
 | `lgb-henderson-10-1-3-30-rdp` (`...813`) | `10.1.3.30` | TCP 3389; UDP 3389 | `lgb-pve-zpa-app-con-grp` | `lgb-henderson-rdp-zpa-segment-grp` | (user `Chris Henderson (Chris.Henderson@jetzero.aero)` OR `zpa-lgb-admin`) |
 | `lgb-homies-web` (`...800`) | `homies.jetzero.aero`, `10.1.130.60`, `*.homies.jetzero.aero` | TCP 80, 443 | `lgb-pve-zpa-app-con-grp` | `lgb-jzusers-zpa-segment-grp` | (`Grp-ZPA-Access-JZUsers` OR `zpa-lgb-admin`) |
