@@ -254,7 +254,7 @@ attribute `72058199628316728` (no SCIM). Rule condition = `(APP_GROUP)` **AND**
 
 `Engineers_Security` (`40331db6-1610-44dc-8d62-7d570d834276`) is an **OR** peer of
 `NX_TC_Security` on rule `...769`, so its members get **everything** the engineers group has:
-`gc-teamcenter`, `gc-license-servers`, `gc-jz-lic`, `gc-fsxtank0-smb`, `gc-teamworkcloud`.
+`gc-teamcenter`, `gc-license-servers` (incl. `jz-lic`), `gc-fsxtank0-smb`, `gc-teamworkcloud`.
 
 One rule change was sufficient because `NX_TC_Security` is referenced by **exactly one** rule
 — verified across the whole ACCESS_POLICY set. Structure is unchanged: rule operator stays
@@ -413,8 +413,7 @@ all-ports wildcard was retired). All bound to `aws-gc-zpa-server-grp` (`...747`)
 | `gc-admin-zpa-segment-grp` | `...762` | `gc-admin-rdp-ssh` (`...765`) | `172.30.0.0/16` + `172.32.0.0/20` — **by IP** | TCP 22, 3389 | `Allow gc-admin-...` (`...768`) |
 | | | `gc-admin-rdp-ssh-byname` (`...770`) | `*.gc.jetzero.aero` — **by name** | TCP 22, 3389 | (same rule) |
 | | | `aws-gc-utility-win0-rdp` (`...749`) | `utility-win0.gc.jetzero.aero` (**admin-only**) | TCP 3389 | (same rule) |
-| `gc-engineers-zpa-segment-grp` | `...763` | `gc-license-servers` (`...766`) | `tc-glo` / `tc-lic`.gc.jetzero.aero | **all** TCP+UDP | `Allow gc-engineers-...` (`...769`) |
-| | | `gc-jz-lic` (`...806`) | `jz-lic.gc.jetzero.aero` → **static** server `172.30.1.62` (not the `.9` the name resolves to) | **all** TCP+UDP | (same rule) |
+| `gc-engineers-zpa-segment-grp` | `...763` | `gc-license-servers` (`...766`) | `jz-lic` / `tc-glo` / `tc-lic`.gc.jetzero.aero (jz-lic folded back in 2026-12-22, dynamic discovery) | **all** TCP+UDP | `Allow gc-engineers-...` (`...769`) |
 | | | `gc-teamcenter` (`...767`) | `prd` / `sandbox` / `dev1` / `acp`.gc.jetzero.aero | TCP 80, 443, 3000, 4544, 8080 | (same rule) |
 | | | `gc-fsxtank0-smb` (`...772`) | `fsxtank0.gc.jetzero.aero` (FSx ONTAP SVM SMB LIF `172.30.1.193`) | TCP 445 | (same rule) |
 | | | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579, 8111, 8443, 10002 | (same rule) |
@@ -688,7 +687,7 @@ Syndeia ENIs (no per-host SG edits).
 | `gc-teamworkcloud` (`...793`) | `teamworkcloud.jetzero.aero` + `172.30.1.228` (`jetzeroteamworkcloud`) | TCP 3579/8111/8443/10002 | engineers |
 | `gc-syndeia` (`...818`) | `syndeia.gc.jetzero.aero` + `172.30.1.249` (`SyndeiaCloudWithRLM`) | TCP 9443 (Syndeia web), 5053 (RLM), 5055 (ISV intercax) | engineers |
 | `gc-syndeia-rlm-admin` (`...819`) | same host | TCP 5054 (RLM web admin) | `zpa-gc-admin` |
-| `gc-jz-lic` (`...806`) | `jz-lic` (static -> `172.30.1.62`) | FlexNet 27000/1101 already covered by all-TCP | engineers |
+| `gc-license-servers` (`...766`) | `jz-lic` (was static `gc-jz-lic` `...806` until 2026-12-22) | FlexNet 27000/1101 already covered by all-TCP | engineers |
 
 **RLM is `172.30.1.249`, not `172.30.5.116`.** The address on the license sheet
 (`172.30.5.116`) is a **retired** interface — a standalone ENI tagged "Syndeia License MAC
@@ -704,9 +703,9 @@ be cleaned up.
 (9443/5053/5055 engineers vs 5054 admin) — the lgb-dfs1 two-segment pattern, so each is
 gated by its own group's rule.
 
-**FlexNet `jz-lic` (27000/1101) needed no new work** — `gc-jz-lic` (`...806`) already
-publishes all TCP/UDP to engineers via the static server group to `172.30.1.62`, where
-27000/1101 are open.
+**FlexNet `jz-lic` (27000/1101) needed no new work** — `jz-lic` is published with all
+TCP/UDP to engineers (at the time via the static `gc-jz-lic` `...806`; since 2026-12-22 in
+`gc-license-servers` `...766`, dynamic discovery to `172.30.1.9`).
 
 **TWC-by-name — fixed with a static server group (2026-09-30).** The name could not be
 made to resolve internally: the connectors resolve `teamworkcloud.jetzero.aero` publicly to
@@ -815,7 +814,8 @@ CIDR segment); every other gc host works by name via the `*.gc:22,3389` wildcard
 
 ### `jz-lic` — the published name points at the NIC without the license-port ingress (2026-08-07)
 
-**Resolved 2026-08-07 in ZPA only — see "Fix applied" below. No AWS change was made.**
+**Superseded 2026-12-22 — see "Workaround retired" at the end of this section.** The
+2026-08-07 ZPA-only fix below is history; the static objects it describes no longer exist.
 
 `jz-lic.gc.jetzero.aero` resolves to **`172.30.1.9`**, which is the *second* NIC on the
 license host `i-02ba8695851cfb74a` (tagged `jzeroserver-m4 (jz-lic)`). The all-TCP+UDP
@@ -878,6 +878,21 @@ no DNS to fall back on — the exact failure mode of the DFS1 bug. If the `.9` N
 `tc_license_sg`, delete `...806`/`...805`/`...804` and fold `jz-lic` back into `...766` to
 return to dynamic discovery.
 
+#### Workaround retired (2026-12-22)
+
+At the user's request jz-lic now goes to the address DNS returns (`172.30.1.9`):
+
+1. AWS: attached `zpa-connector-access-tc` (`sg-0e5f07e276529a6b6`, connector `/28`s all
+   TCP+UDP only) to `eni-0f92fe2f128771921`. Its existing SGs (`Licproxy-allow-internal-sg`,
+   `tc_prod_sg`) are unchanged. `tc_license_sg` was deliberately **not** used: it also opens
+   all traffic from `172.30.0.0/16`.
+2. ZPA: deleted `gc-jz-lic` (`...806`), then added `jz-lic.gc.jetzero.aero` back to
+   `gc-license-servers` (`...766`, all TCP+UDP, dynamic `aws-gc-zpa-server-grp`); deleted
+   `gc-jz-lic-server-grp` (`...805`) and `jz-lic-licnic` (`...804`).
+
+No static server remains, so the silent-break-on-IP-change risk is gone. Still to confirm
+from a ZCC client: a real license checkout (FlexNet `27000`/`5080`, rlm `27100`).
+
 **Not verifiable from inside AWS:** `tc_license_sg` also allows all traffic from
 `172.30.0.0/16`, so a test from any TC-VPC host succeeds via that rule regardless and proves
 nothing about the connector path, and no SSM-managed instance sits inside the connector
@@ -896,7 +911,7 @@ read the ZPA Access Log status.
 > general-vpc — needs the *general* stack), Teamwork Cloud (`twc-sg`
 > `sg-02d7a6ab4683e7c96`, TC VPC — can use the SG that now exists), and `jz-lic`,
 > whose static-server-group workaround (`...806`/`...805`/`...804`) can be retired
-> once `eni-0f92fe2f128771921` carries this SG.
+> once `eni-0f92fe2f128771921` carries this SG. **(jz-lic done 2026-12-22.)**
 
 Every "published but no traffic" bug so far has the same shape: the app segment is right and
 the target's security group does not admit the connector `/28`s. It has cost us `map-web`,
@@ -944,7 +959,7 @@ Once deployed, three open items collapse into "attach the SG":
 |---|---|---|
 | `map-web` `172.32.8.67` | BLOCKED — `MAP-web-server-sg` lacks the `/28`s on 80 | attach `-general` |
 | `jetzeroteamworkcloud` `172.30.1.228` | BLOCKED — `twc-sg` lacks 3579/8111/8443/10002 | attach `-tc` |
-| `jz-lic` `eni-0f92fe2f128771921` (`172.30.1.9`) | worked around with a **static server group** | attach `-tc`, then the workaround can be retired |
+| `jz-lic` `eni-0f92fe2f128771921` (`172.30.1.9`) | worked around with a **static server group** | **DONE 2026-12-22**: `-tc` attached, workaround retired |
 
 Retiring the `jz-lic` workaround afterwards means deleting `gc-jz-lic` (`...806`),
 `gc-jz-lic-server-grp` (`...805`) and `jz-lic-licnic` (`...804`), then adding
